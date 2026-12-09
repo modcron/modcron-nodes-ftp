@@ -5,7 +5,7 @@
   <groupId>com.modcron</groupId>
   <!-- The plugin id (Modcron-Plugin-Id) is this artifact id: permanent. -->
   <artifactId>modcron-nodes-ftp</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1-SNAPSHOT</version>
   <name>Modcron FTP nodes</name>
   <description>FTP and FTPS nodes for Modcron: FTP Get, FTP Put, FTP List, FTP Delete/Rename and FTP In (new or changed files in a folder), with streams for large files.</description>
   <url>https://github.com/modcron/modcron-nodes-ftp</url>
