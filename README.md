@@ -24,7 +24,7 @@ messages from outside the server decides the path that way.
 
 ## The service: FTP server
 
-*Host*, *Port*, *User* and *Password* (kept in the secrets store, never in a log line, an error or a message), and:
+*Host*, *Port*, *User* and *Password* (kept in the server's encrypted secrets file, never in a log line, an error or a message), and:
 
 - **Mode:** `explicit FTPS` (default; TLS before the password is sent, port 21), `implicit FTPS` (TLS from the first
   byte, port 990) or `plain FTP`. **Plain FTP sends the password and every file readable by anyone on the way.** Every

@@ -32,7 +32,7 @@ public record FtpService(
     @Field(
             label = "Password",
             kind = FieldKind.SECRET,
-            help = "The account's password. Kept in the secrets store; never shown again and never"
+            help = "The account's password. Kept in the server's encrypted secrets file; never shown again and never"
                 + " written to a log line, an error or a message.")
         String password,
     @Field(
