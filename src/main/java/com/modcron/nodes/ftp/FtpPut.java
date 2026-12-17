@@ -50,7 +50,7 @@ import tools.jackson.databind.node.ObjectNode;
             + " error says the file may have been written and the node does not send it again:"
             + " check on the server first. A simulated run sends nothing and says what it would"
             + " put.",
-    category = "ftp",
+    category = "files",
     icon = "file-upload",
     simulateSafe = true,
     streamInputs = {"body"})

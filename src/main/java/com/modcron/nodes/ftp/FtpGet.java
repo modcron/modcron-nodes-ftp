@@ -42,7 +42,7 @@ import tools.jackson.databind.node.ObjectNode;
             + " from carries {path, size, modified}. A file that changes while it is read fails the"
             + " stream. A simulated run reads the file's details and its first 200 bytes and"
             + " delivers nothing.",
-    category = "ftp",
+    category = "files",
     icon = "file-download",
     simulateSafe = true,
     streamOutputs = {"stream"})

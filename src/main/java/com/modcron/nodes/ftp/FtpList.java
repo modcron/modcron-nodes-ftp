@@ -31,7 +31,7 @@ import tools.jackson.databind.node.ObjectNode;
             + " kind being file, folder, link or other. A glob Pattern keeps only matching names."
             + " At most 10,000 entries: a larger folder is refused in words. A simulated run lists"
             + " too, since listing changes nothing.",
-    category = "ftp",
+    category = "files",
     icon = "list-details",
     simulateSafe = true)
 public class FtpList implements ProcessNode<FtpList.Config> {

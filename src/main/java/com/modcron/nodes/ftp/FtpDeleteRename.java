@@ -29,7 +29,7 @@ import tools.jackson.databind.node.ObjectNode;
             + " path is taken. If the server's answer to the delete or rename is lost, the error"
             + " says it may have been carried out and the node does not send it again: check on"
             + " the server first. A simulated run changes nothing and says what it would do.",
-    category = "ftp",
+    category = "files",
     icon = "file-x",
     simulateSafe = true)
 public class FtpDeleteRename implements ProcessNode<FtpDeleteRename.Config> {

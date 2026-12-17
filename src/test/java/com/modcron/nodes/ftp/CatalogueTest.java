@@ -22,7 +22,7 @@ class CatalogueTest {
     for (NodeTypeInfo t : types) {
       assertThat(t.description()).as(t.id()).isNotBlank();
       assertThat(t.icon()).as(t.id()).isNotBlank();
-      assertThat(t.category()).as(t.id()).isEqualTo("ftp");
+      assertThat(t.category()).as(t.id()).isEqualTo("files");
       assertThat(t.kind()).isEqualTo(t.id().equals("ftp-in") ? "trigger" : "processing");
       var service = t.fields().stream().filter(f -> f.name().equals("service")).findFirst().get();
       assertThat(service.kind()).isEqualTo("service");
@@ -132,10 +132,7 @@ class CatalogueTest {
   }
 
   @Test
-  void thePaletteCategoryIsLabelledAndTheJarRecordsTheNodeApi() throws Exception {
-    var category = FtpGet.class.getPackage().getAnnotation(com.modcron.node.NodeCategory.class);
-    assertThat(category.id()).isEqualTo("ftp");
-    assertThat(category.label()).isEqualTo("FTP");
+  void theJarRecordsTheNodeApi() throws Exception {
     java.nio.file.Path classes = java.nio.file.Path.of(FtpGet.class.getProtectionDomain().getCodeSource().getLocation().toURI());
     String recorded = java.nio.file.Files.readString(classes.resolve("META-INF/modcron/node-api-version")).strip();
     Properties api = new Properties();

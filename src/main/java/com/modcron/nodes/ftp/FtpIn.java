@@ -50,7 +50,7 @@ import tools.jackson.databind.node.ObjectNode;
 @NodeType(
     id = "ftp-in",
     name = "FTP In",
-    category = "ftp",
+    category = "files",
     icon = "file-import",
     takesOutsideInput = true,
     description =
