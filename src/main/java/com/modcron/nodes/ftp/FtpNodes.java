@@ -139,11 +139,8 @@ final class FtpNodes {
 
   // ---------------------------------------------------------------- draft checks
 
-  static void checkService(String service, List<Problem> problems) {
-    if (service == null || service.isBlank()) {
-      problems.add(Problem.error("service", "Choose an FTP server service."));
-    }
-  }
+  // (A required service field is checked by the server: "Choose an FTP server service." comes
+  // from it, once.)
 
   /** Adds an error for the field if the text holds an invalid {{path}}. */
   static void checkTemplate(String field, String template, List<Problem> problems) {

@@ -195,7 +195,6 @@ public class FtpDeleteRename implements ProcessNode<FtpDeleteRename.Config> {
   @Override
   public List<Problem> validate(Config c, DraftView draft) {
     List<Problem> problems = new ArrayList<>();
-    FtpNodes.checkService(c.service(), problems);
     String op = blank(c.operation()) ? DELETE : c.operation().strip();
     if (!op.equals(DELETE) && !op.equals(RENAME)) {
       problems.add(Problem.error("operation", "Choose delete or rename."));

@@ -37,7 +37,7 @@ final class Words {
         return new FtpFailed(FtpFailed.Kind.UNREACHABLE, "Could not connect to " + s.address() + ": the host name does not resolve.", e);
       }
       if (t instanceof ConnectException) {
-        return new FtpFailed(FtpFailed.Kind.UNREACHABLE, "Could not connect to " + s.address() + ": the FTP connection was refused (is the port right, and is the server running?).", e);
+        return new FtpFailed(FtpFailed.Kind.UNREACHABLE, "Could not connect to " + s.address() + ": the connection was refused; is the port right, and is the server running?", e);
       }
       if (t instanceof NoRouteToHostException) {
         return new FtpFailed(FtpFailed.Kind.UNREACHABLE, "Could not connect to " + s.address() + ": there is no route to the host.", e);

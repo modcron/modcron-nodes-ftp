@@ -163,7 +163,6 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
   @Override
   public List<Problem> validate(Config c, DraftView draft) {
     List<Problem> problems = new ArrayList<>();
-    FtpNodes.checkService(c.service(), problems);
     if (FtpNodes.blank(c.folder())) problems.add(Problem.error("folder", "A folder is required."));
     Integer s = c.pollSeconds();
     if (s != null && (s < 5 || s > 86_400)) problems.add(Problem.error("pollSeconds", "From 5 to 86,400 seconds."));
@@ -188,7 +187,7 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
 
   @Override
   protected String serviceName(Config c) {
-    return "The FTP server";
+    return "the FTP server";
   }
 
   @Override

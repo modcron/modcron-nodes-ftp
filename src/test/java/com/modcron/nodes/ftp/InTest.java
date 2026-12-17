@@ -245,7 +245,7 @@ class InTest {
     try (Stub stub = new Stub().on("USER", Stub.Do.DROP)) {
       try (NodeHarness h = start(harness(stub.service(2), "start", "every file first"))) {
         var alarm = h.awaitAlarm();
-        assertThat(alarm.text()).containsIgnoringCase("FTP server");
+        assertThat(alarm.text()).startsWith("Has not reached the FTP server since").doesNotContain(".)").doesNotContain("((");
         assertThat(h.report().crashes()).isZero();
         assertThat(names(h)).isEmpty();
         stub.on("USER", Stub.Do.ANSWER);
@@ -258,6 +258,16 @@ class InTest {
         assertThat(h.report().crashes()).isZero();
       }
     }
+  }
+
+  @Test
+  void aNodeWithNoServiceGetsOneLineAboutItFromTheDraftCheck() {
+    Throwable refused =
+        org.assertj.core.api.Assertions.catchThrowable(
+            () -> NodeHarness.of(FtpIn.class).config(Map.of("service", "", "folder", "/in")).start());
+    String said = refused.getMessage();
+    // the server's own line only: the node adds no second "Choose … service" of its own
+    assertThat(said.split("Choose an? ", -1)).as("said once: " + said).hasSize(2);
   }
 
   @Test

@@ -449,7 +449,6 @@ public class FtpPut implements ProcessNode<FtpPut.Config>, StreamNode<FtpPut.Con
   @Override
   public List<Problem> validate(Config c, DraftView draft) {
     List<Problem> problems = new ArrayList<>();
-    FtpNodes.checkService(c.service(), problems);
     if (FtpNodes.blank(c.path())) {
       problems.add(Problem.error("path", "A path is required."));
     } else {
