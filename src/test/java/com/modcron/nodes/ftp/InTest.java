@@ -69,6 +69,7 @@ class InTest {
   static NodeHarness start(NodeHarness.Builder b) {
     long before = PollingTrigger.roundsEnded();
     NodeHarness h = b.start();
+    h.advance(Duration.ZERO); // the look at start is a tick of the engine's schedule
     await(() -> PollingTrigger.roundsEnded() > before && PollingTrigger.noRoundUnderWay());
     return h;
   }
@@ -208,6 +209,7 @@ class InTest {
       assertThat(names(h)).containsExactly("a.csv", "b.csv");
       long before = PollingTrigger.roundsEnded();
       h.restart();
+      h.advance(Duration.ZERO); // the look at start is a tick of the engine's schedule
       await(() -> PollingTrigger.roundsEnded() > before && PollingTrigger.noRoundUnderWay());
       write("c.csv", "c", 1_700_000_002);
       tick(h);
@@ -276,7 +278,7 @@ class InTest {
       try (NodeHarness h = start(harness(stub.service(2)))) {
         var alarm = h.awaitAlarm();
         assertThat(alarm.text()).containsIgnoringCase("sign");
-        for (int i = 0; i < 6; i++) tick(h);
+        for (int i = 0; i < 4; i++) tick(h); // the look at start was the first of the five
         assertThat(h.report().status()).isNotEqualTo(com.modcron.node.NodeStatus.ENABLED);
         assertThat(h.logLines().toString()).doesNotContain("pw");
       }
