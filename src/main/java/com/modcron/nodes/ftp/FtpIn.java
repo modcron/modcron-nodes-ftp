@@ -133,12 +133,12 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
                       + " (notDownloaded says why).")
           Boolean download,
       @Field(
-              label = "Largest file (MiB)",
+              label = "Largest file (MB)",
               kind = FieldKind.NUMBER,
               defaultValue = "8",
               showWhen = "download=true",
               help =
-                  "The largest file downloaded, 1 to 256 MiB; it is held in the server's working"
+                  "The largest file downloaded, 1 to 256 MB; it is held in the server's working"
                       + " memory while the message is sent.")
           Integer largestMib,
       @Field(
@@ -168,7 +168,7 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
     if (s != null && (s < 5 || s > 86_400)) problems.add(Problem.error("pollSeconds", "From 5 to 86,400 seconds."));
     Integer mib = c.largestMib();
     if (Boolean.TRUE.equals(c.download()) && mib != null && (mib < 1 || mib > 256)) {
-      problems.add(Problem.error("largestMib", "From 1 to 256 MiB."));
+      problems.add(Problem.error("largestMib", "From 1 to 256 MB."));
     }
     if (!FtpNodes.blank(c.pattern())) {
       try {
@@ -375,7 +375,7 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
       if (download) {
         long limit = (c.largestMib() == null ? 8L : c.largestMib()) << 20;
         if (e.size() > limit) {
-          p.put("notDownloaded", "The file is " + e.size() + " bytes, over Largest file (" + (limit >> 20) + " MiB)");
+          p.put("notDownloaded", "The file is " + e.size() + " bytes, over Largest file (" + (limit >> 20) + " MB)");
         } else {
           Whole whole = readWhole(poll, session, path, e);
           if (whole == null) continue; // changed or gone since the listing: the next look finds it as it is then

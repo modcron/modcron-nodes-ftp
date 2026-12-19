@@ -13,7 +13,7 @@ Contains Apache Commons Net and Apache Commons IO (both Apache License 2.0), sha
 
 | Node | What it does |
 |---|---|
-| **FTP Get** | A file into an attachment (*Size limit*, 16 MiB by default, at most 256 MiB), or on the `stream` output as it is read. A file that changes while it is read fails. |
+| **FTP Get** | A file into an attachment (*Size limit*, 16 MB by default, at most 256 MB), or on the `stream` output as it is read. A file that changes while it is read fails. |
 | **FTP Put** | The message's attachment, its text, or a stream on the `body` input, into a file. *Mode*: **replace** (written to a temporary name beside the file, then renamed over it), **create-new** (refused if the file exists) or **append**. |
 | **FTP List** | A folder's entries as `[{name, size, modified, kind}]`, optionally with a glob *Pattern*; at most 10,000 entries. |
 | **FTP Delete/Rename** | Deletes a file or an empty folder, or renames (moves) one. A missing path is an error unless *Missing is fine* is on; a rename onto an existing path is refused. |
@@ -51,7 +51,7 @@ messages from outside the server decides the path that way.
 - **FTP connections are pooled per service.** Nodes with the same settings share one pool; each FTP connection does one
   thing at a time. A node waits its turn within its time limit and then says all are busy. A connection that was cut
   short is never reused, and one that died while idle is replaced before anything is sent.
-- **Sizes are bounded.** Streams carry large files in 32 KiB steps. Whole-file reads reserve working memory first and
+- **Sizes are bounded.** Streams carry large files in 32 KB steps. Whole-file reads reserve working memory first and
   say in words when the server cannot give it; they are tested at `-Xmx128m`, two at once.
 - **Simulate:** List and Get read (Get reads the details and the first 200 bytes and delivers nothing); Put, Delete and
   Rename change nothing and say what they would do.

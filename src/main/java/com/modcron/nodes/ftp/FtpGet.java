@@ -90,12 +90,12 @@ public class FtpGet implements ProcessNode<FtpGet.Config> {
               help = "The name of the attachment the file is put into; empty: the file's own name.")
           String attachment,
       @Field(
-              label = "Size limit (MiB)",
+              label = "Size limit (MB)",
               kind = FieldKind.NUMBER,
               defaultValue = "16",
               showWhen = "readAs=" + AS_ATTACHMENT,
               help =
-                  "The largest file read into an attachment, 1 to 256 MiB. A larger file is refused"
+                  "The largest file read into an attachment, 1 to 256 MB. A larger file is refused"
                       + " before anything is read (read it as a stream instead). The node reserves"
                       + " working memory for the file first.")
           Integer sizeLimitMib,
@@ -159,7 +159,7 @@ public class FtpGet implements ProcessNode<FtpGet.Config> {
             throw new FtpFailed(
                 FtpFailed.Kind.OTHER,
                 path + " is " + e.size() + " bytes, more than the size limit of " + limitMib
-                    + " MiB; nothing was read. Raise Size limit (at most " + MAX_READ_MIB + " MiB) to read it, or read it as a stream.");
+                    + " MB; nothing was read. Raise Size limit (at most " + MAX_READ_MIB + " MB) to read it, or read it as a stream.");
           }
           // working memory for the whole file first: a refusal is said before anything is read
           lease[0] = host.memory().reserve(MemoryEstimate.bytes(e.size()));
@@ -329,7 +329,7 @@ public class FtpGet implements ProcessNode<FtpGet.Config> {
       problems.add(Problem.error("readAs", "Choose attachment or stream."));
     }
     if (!stream && c.sizeLimitMib() != null && (c.sizeLimitMib() < 1 || c.sizeLimitMib() > MAX_READ_MIB)) {
-      problems.add(Problem.error("sizeLimitMib", "The size limit is 1 to " + MAX_READ_MIB + " MiB."));
+      problems.add(Problem.error("sizeLimitMib", "The size limit is 1 to " + MAX_READ_MIB + " MB."));
     }
     if (!FtpNodes.blank(c.resultPath())) FtpNodes.checkPath("resultPath", c.resultPath(), problems);
     FtpNodes.checkSeconds("timeLimitSeconds", c.timeLimitSeconds(), MAX_SECONDS, problems);

@@ -184,7 +184,7 @@ class InTest {
       assertThat(new String(small.attachments().get("small.txt").copyBytes())).isEqualTo("hello");
       var large = sent(h).stream().filter(m -> m.payload().path("name").asString().equals("large.bin")).findFirst().get();
       assertThat(large.attachments()).isEmpty();
-      assertThat(large.payload().path("notDownloaded").asString()).contains("over Largest file (1 MiB)");
+      assertThat(large.payload().path("notDownloaded").asString()).contains("over Largest file (1 MB)");
     }
   }
 

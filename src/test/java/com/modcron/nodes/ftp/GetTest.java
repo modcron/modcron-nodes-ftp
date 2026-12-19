@@ -69,7 +69,7 @@ class GetTest {
     try (NodeHarness h = Nodes.of(FtpGet.class, server.trusting(), cfg("path", "/big.bin", "sizeLimitMib", 2))) {
       h.send("{}");
       String what = h.nextError().error().what();
-      assertThat(what).contains("/big.bin is 2097153 bytes").contains("more than the size limit of 2 MiB").contains("nothing was read").contains("read it as a stream");
+      assertThat(what).contains("/big.bin is 2097153 bytes").contains("more than the size limit of 2 MB").contains("nothing was read").contains("read it as a stream");
     }
   }
 
