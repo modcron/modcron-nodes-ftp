@@ -52,7 +52,7 @@ messages from outside the server decides the path that way.
   thing at a time. A node waits its turn within its time limit and then says all are busy. A connection that was cut
   short is never reused, and one that died while idle is replaced before anything is sent.
 - **Sizes are bounded.** Streams carry large files in 32 KB steps. Whole-file reads reserve working memory first and
-  say in words when the server cannot give it; they are tested at `-Xmx128m`, two at once.
+  say in words when the server cannot give it; they are tested two at once on a 512 MB heap.
 - **Simulate:** List and Get read (Get reads the details and the first 200 bytes and delivers nothing); Put, Delete and
   Rename change nothing and say what they would do.
 - **FTP In sends each file once and loses none**, also across a restart or an upgrade. It remembers the files it has
