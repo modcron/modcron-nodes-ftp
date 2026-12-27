@@ -307,7 +307,7 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
       if (!sound) h.discard(session);
     }
     try {
-      return look(poll, h, session, folder, glob, scope, place, seen, found);
+      return look(poll, session, folder, glob, scope, place, seen, found);
     } finally {
       current = null;
       if (session.broken()) h.discard(session);
@@ -317,7 +317,6 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
 
   private Page look(
       Poll<Config> poll,
-      FtpNodes.Held h,
       Session session,
       String folder,
       PathMatcher glob,
