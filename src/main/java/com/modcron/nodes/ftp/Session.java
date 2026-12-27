@@ -337,7 +337,7 @@ final class Session {
 
   // ---------------------------------------------------------------- changes
 
-  /** Removes a file: true if done, false if the server said no (see {@link #reply}). */
+  /** Removes a file: true if done, false if the server said no (see {@link #refusal}). */
   boolean delete(String path) throws IOException {
     return FTPReply.isPositiveCompletion(ftp.dele(path));
   }
