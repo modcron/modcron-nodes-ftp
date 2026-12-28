@@ -27,6 +27,9 @@
     <modcron.version>0.3.0-SNAPSHOT</modcron.version>
     <!-- The plugin kit, shaded into each plugin jar and relocated under the plugin's own package. -->
     <kit.version>0.1.0-SNAPSHOT</kit.version>
+    <!-- The commit of the plugin kit this plugin is built on, recorded in the jar's manifest (Modcron-Kit): set it
+         to the kit in the local Maven repository before a release. -->
+    <modcron.kit.commit>b82da61c22b2fb52a0d628a98e2023b13778815b</modcron.kit.commit>
     <jackson.version>3.3.0</jackson.version>
     <asm.version>9.11.1</asm.version>
     <commons-net.version>3.12.0</commons-net.version>
@@ -258,6 +261,7 @@
               <Modcron-Plugin-Name>${project.name}</Modcron-Plugin-Name>
               <Modcron-Plugin-Version>${project.version}</Modcron-Plugin-Version>
               <Modcron-Plugin-Repository>modcron/modcron-nodes-ftp</Modcron-Plugin-Repository>
+              <Modcron-Kit>${modcron.kit.commit}</Modcron-Kit>
             </manifestEntries>
           </archive>
         </configuration>
