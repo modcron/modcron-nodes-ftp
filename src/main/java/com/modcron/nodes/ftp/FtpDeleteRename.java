@@ -61,13 +61,14 @@ public class FtpDeleteRename implements ProcessNode<FtpDeleteRename.Config> {
                   "The file or folder on the server, such as /incoming/report.csv; a relative path"
                       + " starts in the account's home folder. {{path}} puts in a value from the"
                       + " message, such as /incoming/{{payload.name}}: then the message decides"
-                      + " which file is touched.")
+                      + " which file is touched."
+                      + PathField.HELP)
           String path,
       @Field(
               label = "To",
               templates = true,
               showWhen = "operation=" + RENAME,
-              help = "The new path. Refused if something is there already. {{path}} puts in a value from the message.")
+              help = "The new path. Refused if something is there already. {{path}} puts in a value from the message." + PathField.HELP)
           String to,
       @Field(
               label = "Missing is fine",

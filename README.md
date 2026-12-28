@@ -20,7 +20,7 @@ Contains Apache Commons Net and Apache Commons IO (both Apache License 2.0), sha
 | **FTP In** (trigger) | A message `{path, name, size, modified}` (and the file as an attachment with *Download*) for each new or changed file directly in a folder, found by listing it every so often. |
 
 Every `Path` may use `{{path}}` to take a value from the message; the draft check warns when a trigger that takes
-messages from outside the server decides the path that way.
+messages from outside the server decides the path that way. A value from the message may choose a name there, not another place: one that brings a `..` into the path, or that, after other text, starts the path again from another place (a drive such as `C:/`, or `//host`), is refused and the message goes to the error output. One leading slash is fine: `/backup/{{payload.path}}` stays in `/backup`. A setting that begins with the value (`{{payload.path}}`) lets the message name any place; the draft check warns if a trigger before the node takes messages from outside the server. A `..` typed in the setting itself works, and `{{vars.…}}` and `{{secrets.…}}` are not checked.
 
 ## The service: FTP server
 

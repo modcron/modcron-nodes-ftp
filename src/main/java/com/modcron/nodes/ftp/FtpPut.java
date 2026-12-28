@@ -78,7 +78,8 @@ public class FtpPut implements ProcessNode<FtpPut.Config>, StreamNode<FtpPut.Con
                       + " starts in the account's home folder. {{path}} puts in a value from the"
                       + " message, such as /incoming/{{payload.name}}: then the message decides which"
                       + " file is written. For a stream, {{path}} reads the message the stream"
-                      + " started from.")
+                      + " started from."
+                      + PathField.HELP)
           String path,
       @Field(
               label = "Attachment",

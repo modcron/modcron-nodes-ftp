@@ -195,16 +195,9 @@ final class FtpNodes {
 
   // ---------------------------------------------------------------- messages
 
-  /** Renders a path field; it must not be empty, nor hold a control character (FTP commands are lines). */
+  /** Renders a path field; as {@link PathField#render}, and it must not hold a control character (FTP commands are lines). */
   static String remotePath(String field, String template, Message in) throws NodeError {
-    String s;
-    try {
-      s = Path.render(template, in);
-    } catch (IllegalArgumentException e) {
-      throw new NodeError("Bad template in " + field + ": " + Why.of(e), e);
-    }
-    if (s == null || s.isBlank()) throw new NodeError(field + " is empty once the message is filled in.");
-    s = s.strip();
+    String s = PathField.render(field, template, in);
     for (int i = 0; i < s.length(); i++) {
       if (s.charAt(i) < 0x20 || s.charAt(i) == 0x7f) {
         throw new NodeError(field + " holds a control character (such as a line break), which FTP cannot carry: nothing was sent.");

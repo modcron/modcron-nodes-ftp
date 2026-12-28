@@ -57,7 +57,8 @@ public class FtpList implements ProcessNode<FtpList.Config> {
               help =
                   "The folder on the server, such as /incoming; a relative path (and . ) starts in"
                       + " the account's home folder. {{path}} puts in a value from the message: then"
-                      + " the message decides which folder is read.")
+                      + " the message decides which folder is read."
+                      + PathField.HELP)
           String path,
       @Field(
               label = "Pattern",

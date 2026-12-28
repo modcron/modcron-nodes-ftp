@@ -71,7 +71,8 @@ public class FtpGet implements ProcessNode<FtpGet.Config> {
               help =
                   "The file on the server, such as /outgoing/report.csv; a relative path starts in"
                       + " the account's home folder. {{path}} puts in a value from the message, such"
-                      + " as /outgoing/{{payload.name}}: then the message decides which file is read.")
+                      + " as /outgoing/{{payload.name}}: then the message decides which file is read."
+                      + PathField.HELP)
           String path,
       @Field(
               label = "Read as",
