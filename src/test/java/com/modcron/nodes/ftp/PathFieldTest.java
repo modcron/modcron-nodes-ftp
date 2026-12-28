@@ -69,7 +69,7 @@ class PathFieldTest {
 
   @ParameterizedTest(name = "{0} of {1}")
   @CsvSource({
-    "replace, ../x", "replace, a/../../x", "replace, C:\\x", "replace, C:/x", "replace, //host/x", "replace, \\\\host\\x", "replace, ..\\x", "replace, ..",
+    "replace, ../x", "replace, a/../../x", "replace, C:\\x", "replace, C:/x", "replace, Z:/x", "replace, d:\\x", "replace, //host/x", "replace, \\\\host\\x", "replace, ..\\x", "replace, ..",
     "append, ../x", "append, a/../../x", "append, C:\\x",
     "create-new, ../x",
     "rename, ../x", "rename, a/../../x", "rename, C:\\x",
@@ -108,6 +108,15 @@ class PathFieldTest {
     }
     assertThat(files.resolve("srv/in/etc/x")).exists();
     assertThat(files.resolve("etc")).doesNotExist();
+  }
+
+  @ParameterizedTest(name = "with ''{0}''")
+  @CsvSource({"''", "'  '"})
+  void aSettingThatIsEmptyOnceFilledInIsRefusedInWords(String name) throws Exception {
+    try (NodeHarness h = ftp("replace", "{{payload.name}}", null, true)) {
+      h.send(named(name));
+      assertThat(h.nextError().error().what()).isEqualTo("Path is empty once the message is filled in.");
+    }
   }
 
   /** What a setting becomes, without a server: a simulated put says its path. */
