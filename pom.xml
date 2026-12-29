@@ -30,7 +30,7 @@
     <!-- The commit of the plugin kit this plugin is built on, recorded in the jar's manifest (Modcron-Kit): set it
          to the kit in the local Maven repository before a release. -->
     <modcron.kit.commit>b82da61c22b2fb52a0d628a98e2023b13778815b</modcron.kit.commit>
-    <jackson.version>3.3.0</jackson.version>
+    <jackson.version>3.3.1</jackson.version>
     <asm.version>9.11.1</asm.version>
     <commons-net.version>3.12.0</commons-net.version>
     <ftpserver.version>1.2.1</ftpserver.version>
