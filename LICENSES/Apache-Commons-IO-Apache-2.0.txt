@@ -1,4 +1,4 @@
-Apache Commons IO 2.20.0 - licence text and NOTICE (bundled in this jar, relocated to com.modcron.nodes.ftp.shaded.io; it is a dependency of Commons Net)
+Apache Commons IO 2.21.0 - licence text and NOTICE (bundled in this jar, relocated to com.modcron.nodes.ftp.shaded.io; it is a dependency of Commons Net)
 Source: https://commons.apache.org/proper/commons-io/
 
 === NOTICE ===
