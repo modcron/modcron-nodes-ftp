@@ -32,8 +32,9 @@ public record FtpService(
     @Field(
             label = "Password",
             kind = FieldKind.SECRET,
-            help = "The account's password. Kept in the server's encrypted secrets file; never shown again and never"
-                + " written to a log line, an error or a message.")
+            help = "The account's password. Without one the nodes sign in with an empty password; if the server refuses"
+                + " it, they do not try again until a password is set. Kept in the server's encrypted secrets file;"
+                + " not shown again and not written to a log line, an error or a message.")
         String password,
     @Field(
             label = "Mode",

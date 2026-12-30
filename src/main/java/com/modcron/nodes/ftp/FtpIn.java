@@ -67,9 +67,11 @@ import tools.jackson.databind.node.ObjectNode;
             + " looked at, at most 10,000. When the server cannot be reached, or answers \"try later\","
             + " it raises the node's alarm and keeps trying. It also keeps trying, more slowly, when"
             + " the server refuses what it asks (such as a folder that is not there) or the node's"
-            + " settings need a change. Only a refused sign-in ends the polling: after 5 in a row the"
-            + " node stops polling and its alarm stays; then reset the node. Triggered by hand, it"
-            + " looks at once.")
+            + " settings need a change. If the service has no password and the server refuses the"
+            + " sign-in without one, the node does not sign in again until the password is set (or"
+            + " a node of the service is reset): its alarm says so, and it goes on by itself after that."
+            + " Only a refused sign-in with a password ends the polling: after 5 of them the node stops"
+            + " polling and its alarm stays; then reset the node. Triggered by hand, it looks at once.")
 public class FtpIn extends PollingTrigger<FtpIn.Config> {
 
   static final String FROM_NOW = "from now on";
@@ -155,6 +157,9 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
   private volatile Session current;
   private volatile String toldMismatch;
 
+  /** The last look found that the service's password is missing. */
+  private volatile boolean noPassword;
+
   /** What the last look saw of the files not sent yet: name to hash, for the settle check. */
   private volatile Map<String, String> lastLook = Map.of();
 
@@ -215,6 +220,7 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
         case UNREACHABLE, NO_ANSWER, CERTIFICATE -> Trouble.UNREACHABLE;
         case UNAVAILABLE -> Trouble.OUTAGE;
         case SIGN_IN_REFUSED -> Trouble.SIGN_IN;
+        case NO_PASSWORD -> Trouble.NOT_SET_UP;
         case BUSY -> Trouble.BUSY;
         // a 4xx reply is FTP's own "try again later"
         case REFUSED, OTHER -> f.reply() / 100 == 4 ? Trouble.OUTAGE : Trouble.OPERATOR_MUST_CHANGE;
@@ -224,6 +230,15 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
     // error it does not know for "not now". Only the class itself: its subclasses are the kit's.
     if (e.getClass() == NodeError.class) return Trouble.OPERATOR_MUST_CHANGE;
     return super.trouble(e);
+  }
+
+  /**
+   * None while the password is missing: the kit's growing wait spares a service that is called, and
+   * here none is, so the trigger looks for the password at each interval.
+   */
+  @Override
+  protected double jitter() {
+    return noPassword ? 0 : super.jitter();
   }
 
   @Override
@@ -297,7 +312,7 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
     Set<String> seen = new HashSet<>();
     if (place != null) for (JsonNode s : place.path("seen")) seen.add(s.asString(""));
 
-    Session session = h.borrow(Duration.ofSeconds(120));
+    Session session = borrow(h, poll.host());
     current = session;
     boolean sound = false;
     boolean listed = false;
@@ -327,6 +342,20 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
       current = null;
       if (session.broken()) h.discard(session);
       else h.release(session);
+    }
+  }
+
+  /** A connection. A missing password raises the alarm here: the kit only puts it in the node's status. */
+  private Session borrow(FtpNodes.Held h, TriggerHost<Config> host) throws NodeError {
+    boolean before = noPassword;
+    noPassword = false;
+    try {
+      return h.borrow(Duration.ofSeconds(120));
+    } catch (FtpNodes.NoPassword e) {
+      noPassword = true;
+      host.alarm(e.forTrigger()); // at every look: a disable ends an alarm
+      if (!before) host.log().warn(e.forTrigger());
+      throw e;
     }
   }
 

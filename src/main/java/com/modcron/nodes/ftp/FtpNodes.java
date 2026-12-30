@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.modcron.nodes.ftp;
 
+import com.modcron.kit.NotSetUp;
 import com.modcron.kit.Why;
 import com.modcron.node.ConnectionLease;
 import com.modcron.node.ConnectionNeed;
@@ -41,25 +42,60 @@ final class FtpNodes {
   }
 
   /**
+   * The service has no password and the server refused the sign-in without one: somebody has to set
+   * it. The server is not called again until then, or until a node of the service is started again.
+   */
+  static final class NoPassword extends NotSetUp {
+    private static final long serialVersionUID = 1L;
+
+    private final String what;
+    private final String refusal;
+
+    NoPassword(String service, String refusal) {
+      super(what(service) + " (" + Words.cut(refusal, 200) + ")");
+      this.what = what(service);
+      this.refusal = Words.cut(refusal, 200);
+    }
+
+    private static String what(String service) {
+      return "The service '" + service + "' has no password: set it in Settings › Services.";
+    }
+
+    /** The words for a trigger, which needs no more than the password. */
+    String forTrigger() {
+      return what + " The trigger goes on by itself after that. (" + refusal + ")";
+    }
+  }
+
+  /**
    * A running node's hold on its pool of connections. A simulated run gets a pool of its own,
    * closed with it: List and Get read, and nothing it opens stays.
    */
   static final class Held implements AutoCloseable {
-    final Settings settings;
+    /** As at the start, or with the password set after a sign-in without one was refused. */
+    volatile Settings settings;
+
     final boolean simulated;
-    private final Pool pool;
+    private volatile Pool pool;
     private final NodeHost<?> host;
+    private final String service;
     private ConnectionLease lease;
+    private boolean closed;
 
     /** Words if the service's settings cannot work, said with every message: a node whose settings are wrong still starts. */
     private final String unusable;
 
-    private Held(NodeHost<?> host, Settings settings, boolean simulated, String unusable) {
+    private Held(NodeHost<?> host, String service, Settings settings, boolean simulated, String unusable) {
       this.unusable = unusable;
       this.host = host;
+      this.service = service;
       this.settings = settings;
       this.simulated = simulated;
-      this.pool = simulated ? Pool.alone(settings) : Pool.attach(settings);
+      this.pool = poolFor(settings);
+    }
+
+    private Pool poolFor(Settings s) {
+      return simulated ? Pool.alone(s) : Pool.attach(s);
     }
 
     static Held start(NodeHost<?> host, String service) throws NodeError {
@@ -77,12 +113,44 @@ final class FtpNodes {
                     + ", readable by anyone on the way. Use explicit or implicit FTPS in the service if the"
                     + " server offers it.");
       }
-      return new Held(host, settings, host.simulating(), bad);
+      return new Held(host, service, settings, host.simulating(), bad);
     }
 
-    /** A connection to use; give it back with {@link #release} or {@link #discard}. */
-    Session borrow(Duration wait) throws FtpFailed {
+    /**
+     * A connection to use; give it back with {@link #release} or {@link #discard}.
+     *
+     * @throws NoPassword if the service has no password and the server does not do without
+     */
+    Session borrow(Duration wait) throws NodeError {
       if (unusable != null) throw new FtpFailed(FtpFailed.Kind.OTHER, unusable);
+      try {
+        return signedIn(wait);
+      } catch (FtpFailed e) {
+        if (e.kind() != FtpFailed.Kind.NO_PASSWORD) throw e;
+        takePassword(e.getMessage());
+        return signedIn(wait);
+      }
+    }
+
+    /**
+     * Takes a password set since the start: setting one does not start a node again. The pool and
+     * the lease change with it, since their key holds the password; a pool that refuses for want of
+     * a password has not opened a connection, so none can be given back to the wrong pool.
+     */
+    private synchronized void takePassword(String refusal) throws NodeError {
+      if (closed) throw new FtpFailed(FtpFailed.Kind.OTHER, "The node is not running.");
+      if (!settings.passwordMayBeMissing()) return; // another message took it meanwhile
+      Settings now = Settings.of(host.service(service, FtpService.class));
+      if (now.password().isEmpty()) throw new NoPassword(service, refusal);
+      Pool without = pool;
+      pool = poolFor(now);
+      settings = now;
+      without.detach();
+      if (lease != null) lease.close();
+      lease = null;
+    }
+
+    private Session signedIn(Duration wait) throws FtpFailed {
       if (!simulated) {
         synchronized (this) {
           if (lease == null) {
@@ -110,6 +178,9 @@ final class FtpNodes {
 
     @Override
     public void close() {
+      synchronized (this) {
+        closed = true; // from here the pool stays the same
+      }
       pool.detach();
       synchronized (this) {
         if (lease != null) lease.close();

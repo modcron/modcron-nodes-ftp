@@ -50,6 +50,14 @@ record Settings(
         Tls.normalise(s.trustedCertificate()));
   }
 
+  /**
+   * No password, and not one of the two users that anonymous FTP signs in without one: an empty
+   * password may then be one that somebody has still to set.
+   */
+  boolean passwordMayBeMissing() {
+    return password.isEmpty() && !user.equalsIgnoreCase("anonymous") && !user.equalsIgnoreCase("ftp");
+  }
+
   boolean plain() {
     return PLAIN.equals(mode);
   }

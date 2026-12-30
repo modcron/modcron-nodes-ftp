@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -33,6 +34,18 @@ final class Pool {
   private boolean closed;
   private Thread reaper;
 
+  /** Held for the first sign-in without a password, so nodes and messages at once make one try, not one each. */
+  private final ReentrantLock firstTry = new ReentrantLock();
+
+  /** The server takes the empty password: a later refusal is an ordinary one. */
+  private volatile boolean worksWithout;
+
+  /** What the server said to the sign-in without a password; null if none was refused, or one more may be made. */
+  private volatile String refusedWithout;
+
+  /** A node stopped using this pool: the next to start may be that one, reset. Guarded by POOLS. */
+  private boolean nodeLeft;
+
   private Pool(Settings settings, boolean shared) {
     this.settings = settings;
     this.shared = shared;
@@ -45,6 +58,12 @@ final class Pool {
       if (p == null) {
         p = new Pool(s, true);
         POOLS.put(s.key(), p);
+      }
+      if (p.nodeLeft) {
+        // Resetting a node must do something: one more try without a password. Not at every start,
+        // or the nodes of a service would each make one when the server starts.
+        p.nodeLeft = false;
+        p.refusedWithout = null;
       }
       p.refs++;
       return p;
@@ -84,6 +103,7 @@ final class Pool {
     boolean last;
     synchronized (POOLS) {
       last = --refs <= 0;
+      nodeLeft = true;
       if (last && shared) POOLS.remove(settings.key(), this);
     }
     if (!last) return;
@@ -105,8 +125,40 @@ final class Pool {
   /**
    * A signed-in connection for one use: a spare one, or a new one while there is room, or the next
    * one to come back, within {@code wait}. Give it back with {@link #release}.
+   *
+   * <p>Without a password it signs in once, for a server that needs none. Refused, that is {@link
+   * FtpFailed.Kind#NO_PASSWORD} from then on, without a call, until a node of the pool is started
+   * again: refusals can lock an account.
    */
   Session borrow(Duration wait) throws FtpFailed {
+    if (worksWithout || !settings.passwordMayBeMissing()) return connection(wait);
+    long deadline = System.nanoTime() + wait.toNanos();
+    try {
+      if (!firstTry.tryLock(wait.toNanos(), TimeUnit.NANOSECONDS)) {
+        throw new FtpFailed(
+            FtpFailed.Kind.BUSY,
+            "The first sign-in to " + settings.address() + " was still under way after " + Math.max(1, wait.toSeconds()) + " s.");
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new FtpFailed(FtpFailed.Kind.OTHER, "Interrupted while waiting for an FTP connection.");
+    }
+    try {
+      String refused = refusedWithout;
+      if (refused != null) throw new FtpFailed(FtpFailed.Kind.NO_PASSWORD, refused);
+      Session s = connection(Duration.ofNanos(Math.max(0, deadline - System.nanoTime())));
+      worksWithout = true;
+      return s;
+    } catch (FtpFailed e) {
+      if (e.kind() != FtpFailed.Kind.SIGN_IN_REFUSED) throw e;
+      refusedWithout = e.getMessage();
+      throw new FtpFailed(FtpFailed.Kind.NO_PASSWORD, e.getMessage(), e);
+    } finally {
+      firstTry.unlock();
+    }
+  }
+
+  private Session connection(Duration wait) throws FtpFailed {
     long deadline = System.nanoTime() + wait.toNanos();
     while (true) {
       Session s = null;

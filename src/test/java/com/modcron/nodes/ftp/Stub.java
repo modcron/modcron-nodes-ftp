@@ -86,6 +86,22 @@ final class Stub implements AutoCloseable {
     return this;
   }
 
+  private volatile java.util.function.Predicate<String> passwords = p -> true;
+
+  /** Takes only these passwords; any other sign-in is answered 530. */
+  Stub passwords(java.util.function.Predicate<String> taken) {
+    passwords = taken;
+    return this;
+  }
+
+  /** Answers this verb as a working server would again. */
+  void answerAsUsual(String verb) {
+    replies.remove(verb);
+  }
+
+  /** Passwords sent, empty ones too. */
+  final AtomicInteger signIns = new AtomicInteger();
+
   Stub on(String verb, Do what) {
     rules.put(verb, what);
     return this;
@@ -122,6 +138,7 @@ final class Stub implements AutoCloseable {
       String line;
       while ((line = in.readLine()) != null) {
         String verb = line.contains(" ") ? line.substring(0, line.indexOf(' ')).toUpperCase() : line.toUpperCase();
+        if (verb.equals("PASS")) signIns.incrementAndGet();
         if (!verb.equals("PASS")) commands.add(verb + (line.contains(" ") ? line.substring(line.indexOf(' ')) : ""));
         String reply = replies.get(verb);
         if (reply != null) {
@@ -143,7 +160,8 @@ final class Stub implements AutoCloseable {
         }
         switch (verb) {
           case "USER" -> send(out, "331 password please");
-          case "PASS" -> send(out, "230 welcome");
+          case "PASS" ->
+              send(out, passwords.test(line.length() > 5 ? line.substring(5) : "") ? "230 welcome" : "530 login incorrect");
           case "FEAT" -> {
             send(out, "211-Features:");
             send(out, " MLST type*;size*;modify*;");

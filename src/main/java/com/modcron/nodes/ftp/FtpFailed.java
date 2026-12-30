@@ -20,6 +20,8 @@ final class FtpFailed extends NodeError {
     UNAVAILABLE,
     /** The user name or password was refused (530). */
     SIGN_IN_REFUSED,
+    /** The sign-in without a password was refused: a password must be set. The server is not called again. */
+    NO_PASSWORD,
     /** The server's certificate is not trusted; the words give its fingerprint. */
     CERTIFICATE,
     /** The server refused this request in words. */
