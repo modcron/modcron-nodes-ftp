@@ -296,6 +296,20 @@ class InTest {
   }
 
   @Test
+  void aRefusedListingGivesItsConnectionBack() throws Exception {
+    try (Stub stub = new Stub()) {
+      try (NodeHarness h = start(harness(stub.service(2)))) {
+        stub.on("MLSD", Stub.Do.REFUSE);
+        // one look more than the pool holds connections
+        for (int i = 0; i < 4; i++) {
+          org.assertj.core.api.Assertions.assertThatThrownBy(h::trigger).hasMessageContaining("550");
+          assertThat(stub.connections.get()).isEqualTo(1);
+        }
+      }
+    }
+  }
+
+  @Test
   void byHandItLooksAtOnce() throws Exception {
     try (NodeHarness h = start(harness(server.service()))) {
       write("late.csv", "x", 1_700_000_000);

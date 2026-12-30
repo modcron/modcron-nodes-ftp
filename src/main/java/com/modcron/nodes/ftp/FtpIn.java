@@ -290,11 +290,13 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
     Session session = h.borrow(Duration.ofSeconds(120));
     current = session;
     boolean sound = false;
+    boolean listed = false;
     List<Session.Entry> found;
     try {
       poll.checkNotStopped();
       found = session.list(folder, MAX_ENTRIES);
       sound = true;
+      listed = true;
     } catch (Session.TooMany e) {
       throw new NodeError(folder + " holds more than " + MAX_ENTRIES + " entries, more than one look reads: watch a folder with fewer files.");
     } catch (FtpFailed e) {
@@ -304,7 +306,10 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
       throw Words.during(session, "Listing " + folder, e);
     } finally {
       current = null;
+      // A refused listing leaves the connection sound: give it back, or each look keeps one until
+      // the pool has none left.
       if (!sound) h.discard(session);
+      else if (!listed) h.release(session);
     }
     try {
       return look(poll, session, folder, glob, scope, place, seen, found);
