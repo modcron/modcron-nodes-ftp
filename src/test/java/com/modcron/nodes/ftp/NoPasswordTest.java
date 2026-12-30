@@ -17,14 +17,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * A service whose password is not set. The fault these guard: FTP In signed in with an empty
- * password again and again, took the refusals for a wrong password and stopped for good.
+ * A service whose password is not set: tried as long as a wrong one, said in its own words, and
+ * taken up once it is set. A full server answers 530 too, so one refusal must not be the end.
  */
 class NoPasswordTest {
-  static final String WORDS = "The service 'srv' has no password: set it in Settings › Services.";
-
-  /** Shorter than the kit's longest wait for a service that is not set up. */
+  static final String WORDS = "The service has no password: set one in Settings › Services.";
   static final Duration EVERY = Duration.ofSeconds(5);
+
+  /** Looks at 5 s in which a trigger certainly stopped: the released span there is 411 s. */
+  static final int PAST_THE_SPAN = 110;
 
   @AfterEach
   void over() {
@@ -41,6 +42,10 @@ class NoPasswordTest {
     return NodeHarness.of(FtpIn.class).service("srv", s).config(c).startingAt(InTest.START);
   }
 
+  static NodeHarness.Builder list(FtpService s) {
+    return NodeHarness.of(FtpList.class).service("srv", s).config(Map.of("service", "srv", "path", "/in"));
+  }
+
   static void tick(NodeHarness h) {
     long before = PollingTrigger.roundsEnded();
     h.advance(EVERY);
@@ -54,19 +59,28 @@ class NoPasswordTest {
 
   @ParameterizedTest(name = "password \"{0}\"")
   @ValueSource(strings = {"not set", ""})
-  void ftpInTriesOnceSaysSoAndGoesOnAtTheNextLookOnceThePasswordIsSet(String password) throws Exception {
+  void ftpInTriesAsLongAsWithAWrongPasswordSaysWhatIsMissingAndGoesOnOnceItIsSet(String password) throws Exception {
     try (Stub stub = strict()) {
       FtpService set = stub.service(2);
       NodeHarness.Builder b = in(with(set, "u", password.isEmpty() ? "" : null));
       try (NodeHarness h = InTest.start(b)) {
-        for (int i = 0; i < 7; i++) tick(h);
-        assertThat(stub.connections.get()).as("FTP connections made without a password").isEqualTo(1);
-        String words = h.alarm().text();
-        assertThat(words).startsWith(WORDS + " The trigger goes on by itself after that. (The server said 530 login incorrect");
-        assertThat(h.logLines().stream().filter(l -> l.text().equals(words))).as("a log line once, not at every look").hasSize(1);
+        assertThat(h.alarm().text()).startsWith("the FTP server refused the sign-in. " + WORDS);
+        int last = 0;
+        for (int i = 1; i <= PAST_THE_SPAN; i++) {
+          int before = stub.signIns.get();
+          tick(h);
+          if (stub.signIns.get() > before) last = i;
+        }
+        assertThat(stub.signIns.get()).isEqualTo(5);
+        assertThat(last * EVERY.toSeconds()).as("the last try, seconds after the first; 0.2.2's came at 411").isGreaterThanOrEqualTo(411);
+        String way = "the FTP server refused the sign-in 5 times. " + WORDS + " The trigger then goes on by itself. If that is not the cause, reset the node.";
+        assertThat(h.alarm().text()).as("whole, before Modcron's cut at 200 characters").startsWith(way);
+        assertThat(h.logLines().stream().filter(l -> l.text().startsWith(way)))
+            .singleElement()
+            .satisfies(l -> assertThat(l.text()).contains("530 login incorrect"));
         assertThat(h.report().crashes()).isZero();
-        assertThatThrownBy(h::trigger).hasMessageContaining(WORDS);
-        assertThat(stub.connections.get()).as("nor by hand").isEqualTo(1);
+        for (int i = 0; i < 30; i++) tick(h);
+        assertThat(stub.signIns.get()).as("no call once stopped").isEqualTo(5);
 
         b.service("srv", set);
         tick(h);
@@ -74,6 +88,19 @@ class NoPasswordTest {
         assertThat(h.alarm()).isNull();
         tick(h);
         assertThat(InTest.names(h)).as("sent once").containsExactly("a.txt");
+        assertThat(stub.sent).as("one sign-in with the password").containsExactly("", "", "", "", "", "pw");
+      }
+    }
+  }
+
+  @Test
+  void byHandItSaysThatThePasswordIsMissing() throws Exception {
+    try (Stub stub = strict()) {
+      NodeHarness.Builder b = in(with(stub.service(2), "u", null));
+      try (NodeHarness h = InTest.start(b)) {
+        assertThatThrownBy(h::trigger).hasMessageContaining(WORDS).hasMessageContaining("530 login incorrect");
+        b.service("srv", stub.service(2));
+        assertThat(h.trigger()).as("the password set since is used by hand too").hasSize(1);
       }
     }
   }
@@ -102,57 +129,39 @@ class NoPasswordTest {
     }
   }
 
-  @Test
-  void theTryWithoutAPasswordCountsNothingAndAWrongPasswordStillStopsAfterFive() throws Exception {
-    try (Stub stub = new Stub().answer("PASS", "530 login incorrect")) {
-      NodeHarness.Builder b = in(with(stub.service(2), "u", null));
-      try (NodeHarness h = InTest.start(b)) {
-        for (int i = 0; i < 7; i++) tick(h);
-        assertThat(stub.count("USER")).isEqualTo(1);
-        b.service("srv", stub.service(2));
-        for (int i = 0; i < 4; i++) tick(h);
-        assertThat(h.alarm().text()).as("four refused").doesNotStartWith("Polling has stopped");
-        for (int i = 0; i < 10; i++) tick(h);
-        assertThat(h.alarm().text()).startsWith("Polling has stopped");
-        assertThat(stub.count("USER")).as("one without, five with the wrong one").isEqualTo(6);
+  /** 0.2.2 went on by itself after both; so must every later version. */
+  @ParameterizedTest(name = "full for {0} looks")
+  @ValueSource(ints = {1, 12})
+  void anAccountThatNeedsNoPasswordGoesOnByItselfAfterTheServerWasFull(int looks) throws Exception {
+    try (Stub stub = new Stub().passwords(p -> false)) {
+      try (NodeHarness h = InTest.start(in(with(stub.service(2), "named", null)))) {
+        for (int i = 1; i < looks; i++) tick(h);
+        assertThat(InTest.names(h)).isEmpty();
+        stub.passwords(String::isEmpty);
+        for (int i = 0; i < 40 && InTest.names(h).isEmpty(); i++) tick(h);
+        assertThat(InTest.names(h)).containsExactly("a.txt");
+        assertThat(h.alarm()).isNull();
       }
     }
   }
 
   @Test
-  void anotherNodeTriesOnceFailsInWordsAndWorksOnceThePasswordIsSet() throws Exception {
+  void anotherNodeTriesWithEachMessageFailsInWordsAndWorksOnceThePasswordIsSet() throws Exception {
     int pools = Pool.pools();
     try (Stub stub = strict()) {
-      NodeHarness.Builder b =
-          NodeHarness.of(FtpList.class).service("srv", with(stub.service(2), "u", null)).config(Map.of("service", "srv", "path", "/in"));
+      NodeHarness.Builder b = list(with(stub.service(2), "u", null));
       try (NodeHarness h = b.start()) {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 1; i <= 3; i++) {
           h.send("{}");
-          assertThat(h.nextError().error().what()).contains(WORDS).doesNotContain("trigger");
+          assertThat(h.nextError().error().what()).contains(WORDS).contains("530 login incorrect").doesNotContain("trigger");
+          assertThat(stub.signIns.get()).isEqualTo(i);
         }
-        assertThat(stub.connections.get()).isEqualTo(1);
         b.service("srv", stub.service(2));
         h.send("{}");
         assertThat(h.next("out", Duration.ofSeconds(20)).payload().toString()).contains("a.txt");
         assertThat(Pool.pools()).as("the pool without a password is gone").isEqualTo(pools + 1);
       }
       assertThat(Pool.pools()).isEqualTo(pools);
-    }
-  }
-
-  @Test
-  void messagesAtOnceMakeOneTryTogether() throws Exception {
-    try (Stub stub = strict()) {
-      NodeHarness.Builder b =
-          NodeHarness.of(FtpList.class)
-              .service("srv", with(stub.service(2), "u", null))
-              .config(Map.of("service", "srv", "path", "/in"))
-              .workers(4);
-      try (NodeHarness h = b.start()) {
-        for (int i = 0; i < 8; i++) h.send("{}");
-        for (int i = 0; i < 8; i++) assertThat(h.nextError().error().what()).contains(WORDS);
-        assertThat(stub.connections.get()).isEqualTo(1);
-      }
     }
   }
 
@@ -167,134 +176,18 @@ class NoPasswordTest {
     }
   }
 
-  @Test
-  void aNamedAccountThatNeedsNoPasswordAlsoSignsInAgainAfterADroppedConnection() throws Exception {
-    Duration was = Pool.checkAfter;
-    Pool.checkAfter = Duration.ZERO; // a spare connection is always asked whether it is alive
-    try (Stub stub = new Stub().passwords(String::isEmpty)) {
-      FtpService none = with(stub.service(20), "named", null);
-      try (NodeHarness h = InTest.start(in(none))) {
-        assertThat(InTest.names(h)).containsExactly("a.txt");
-        stub.dropAll();
-        tick(h);
-        assertThat(stub.signIns.get()).isEqualTo(2);
-        assertThat(h.alarm()).isNull();
-      }
-      try (NodeHarness h = NodeHarness.of(FtpList.class).service("srv", none).config(Map.of("service", "srv", "path", "/in")).start()) {
-        for (int i = 0; i < 2; i++) {
-          h.send("{}");
-          assertThat(h.next("out", Duration.ofSeconds(20)).payload().toString()).contains("a.txt");
-          stub.dropAll();
-        }
-        assertThat(stub.signIns.get()).isEqualTo(4);
-      }
-    } finally {
-      Pool.checkAfter = was;
-    }
-  }
-
-  @Test
-  void aRestartMakesOneMoreTry() throws Exception {
-    try (Stub stub = strict()) {
-      try (NodeHarness h = InTest.start(in(with(stub.service(2), "u", null)))) {
-        for (int i = 0; i < 7; i++) tick(h);
-        assertThat(stub.signIns.get()).isEqualTo(1);
-        long before = PollingTrigger.roundsEnded();
-        h.restart();
-        h.advance(Duration.ZERO);
-        InTest.await(() -> PollingTrigger.roundsEnded() > before && PollingTrigger.noRoundUnderWay());
-        for (int i = 0; i < 7; i++) tick(h);
-        assertThat(stub.signIns.get()).isEqualTo(2);
-        assertThat(h.alarm().text()).startsWith(WORDS);
-      }
-    }
-  }
-
-  /** Without the server's answer to the sign-in it is not known whether it needs a password. */
   @ParameterizedTest
-  @ValueSource(strings = {"dropped", "421 too many connections"})
-  void aTryWithoutAnAnswerToTheSignInIsMadeAgain(String trouble) throws Exception {
-    try (Stub stub = new Stub().passwords(String::isEmpty)) {
-      if (trouble.equals("dropped")) stub.on("USER", Stub.Do.DROP);
-      else stub.answer("USER", trouble);
-      try (NodeHarness h = InTest.start(in(with(stub.service(2), "named", null)))) {
-        assertThat(h.alarm().text()).doesNotContain("has no password");
-        stub.on("USER", Stub.Do.ANSWER);
-        stub.answerAsUsual("USER");
-        tick(h);
-        assertThat(InTest.names(h)).containsExactly("a.txt");
-        assertThat(h.alarm()).isNull();
-      }
-    }
-  }
-
-  @Test
-  void theNodesOfAServiceMakeOneTryTogetherAndEachGoesOnOnceThePasswordIsSet() throws Exception {
-    try (Stub stub = strict()) {
-      NodeHarness.Builder one = in(with(stub.service(2), "u", null));
-      NodeHarness.Builder two = in(with(stub.service(2), "u", null));
-      try (NodeHarness a = InTest.start(one);
-          NodeHarness b = InTest.start(two)) {
-        for (int i = 0; i < 3; i++) {
-          tick(a);
-          tick(b);
-        }
-        assertThat(stub.signIns.get()).isEqualTo(1);
-        assertThat(a.alarm().text()).startsWith(WORDS);
-        assertThat(b.alarm().text()).startsWith(WORDS);
-        long before = PollingTrigger.roundsEnded();
-        a.restart();
-        a.advance(Duration.ZERO);
-        InTest.await(() -> PollingTrigger.roundsEnded() > before && PollingTrigger.noRoundUnderWay());
-        for (int i = 0; i < 3; i++) {
-          tick(a);
-          tick(b);
-        }
-        assertThat(stub.signIns.get()).as("one more after a reset of one of them").isEqualTo(2);
-        one.service("srv", stub.service(2));
-        two.service("srv", stub.service(2));
-        tick(a);
-        tick(b);
-        assertThat(InTest.names(a)).containsExactly("a.txt");
-        assertThat(InTest.names(b)).containsExactly("a.txt");
-      }
-    }
-  }
-
-  /** A full server often answers 530 too: one such answer must not leave a service that needs no password waiting for one. */
-  @ParameterizedTest
-  @ValueSource(strings = {"anonymous", "ftp"})
-  void aRefusedAnonymousSignInIsTriedAgain(String user) throws Exception {
+  @ValueSource(strings = {"anonymous", "FTP"})
+  void aRefusedAnonymousSignInIsNotAMissingPassword(String user) throws Exception {
     try (Stub stub = new Stub().passwords(p -> false)) {
-      try (NodeHarness h = InTest.start(in(with(stub.service(2), user, null)))) {
-        assertThat(h.alarm().text()).doesNotContain("has no password");
-        stub.passwords(String::isEmpty);
-        tick(h);
-        assertThat(InTest.names(h)).containsExactly("a.txt");
-        assertThat(h.alarm()).isNull();
+      FtpService none = with(stub.service(2), user, null);
+      try (NodeHarness h = InTest.start(in(none))) {
+        assertThat(h.alarm().text()).contains("check the password").doesNotContain("has no password");
+      }
+      try (NodeHarness h = list(none).start()) {
+        h.send("{}");
+        assertThat(h.nextError().error().what()).contains("530 login incorrect").doesNotContain("has no password");
       }
     }
-  }
-
-  @Test
-  void aNamedAccountThatWorkedWithoutAPasswordIsTriedAgainAfterARefusal() throws Exception {
-    try (Stub stub = new Stub().passwords(String::isEmpty)) {
-      try (NodeHarness h = InTest.start(in(with(stub.service(2), "named", null)))) {
-        assertThat(InTest.names(h)).containsExactly("a.txt");
-        stub.passwords(p -> false);
-        stub.dropAll();
-        InTest.await(() -> looksRefused(h));
-        assertThat(h.alarm().text()).doesNotContain("has no password");
-        stub.passwords(String::isEmpty);
-        tick(h);
-        assertThat(h.alarm()).isNull();
-      }
-    }
-  }
-
-  /** The look that finds its connection dropped may be an outage of its own; the next one signs in. */
-  private static boolean looksRefused(NodeHarness h) {
-    tick(h);
-    return h.alarm() != null && h.alarm().text().contains("refused the sign-in");
   }
 }

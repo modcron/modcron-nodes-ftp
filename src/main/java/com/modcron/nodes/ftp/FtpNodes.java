@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.modcron.nodes.ftp;
 
-import com.modcron.kit.NotSetUp;
 import com.modcron.kit.Why;
 import com.modcron.node.ConnectionLease;
 import com.modcron.node.ConnectionNeed;
@@ -41,39 +40,16 @@ final class FtpNodes {
     return s == null ? List.of() : List.of(s.need());
   }
 
-  /**
-   * The service has no password and the server refused the sign-in without one: somebody has to set
-   * it. The server is not called again until then, or until a node of the service is started again.
-   */
-  static final class NoPassword extends NotSetUp {
-    private static final long serialVersionUID = 1L;
-
-    private final String what;
-    private final String refusal;
-
-    NoPassword(String service, String refusal) {
-      super(what(service) + " (" + Words.cut(refusal, 200) + ")");
-      this.what = what(service);
-      this.refusal = Words.cut(refusal, 200);
-    }
-
-    private static String what(String service) {
-      return "The service '" + service + "' has no password: set it in Settings › Services.";
-    }
-
-    /** The words for a trigger, which needs no more than the password. */
-    String forTrigger() {
-      return what + " The trigger goes on by itself after that. (" + refusal + ")";
-    }
-  }
+  /** What to do about a refused sign-in when the service has no password. */
+  static final String NO_PASSWORD = "The service has no password: set one in Settings › Services.";
 
   /**
    * A running node's hold on its pool of connections. A simulated run gets a pool of its own,
    * closed with it: List and Get read, and nothing it opens stays.
    */
   static final class Held implements AutoCloseable {
-    /** As at the start, or with the password set after a sign-in without one was refused. */
-    volatile Settings settings;
+    /** As at the start, or as {@link #refresh} read them last. */
+    private volatile Settings settings;
 
     final boolean simulated;
     private volatile Pool pool;
@@ -83,7 +59,7 @@ final class FtpNodes {
     private boolean closed;
 
     /** Words if the service's settings cannot work, said with every message: a node whose settings are wrong still starts. */
-    private final String unusable;
+    private volatile String unusable;
 
     private Held(NodeHost<?> host, String service, Settings settings, boolean simulated, String unusable) {
       this.unusable = unusable;
@@ -103,8 +79,6 @@ final class FtpNodes {
       FtpService s = host.service(service, FtpService.class);
       if (s == null) throw new NodeError("Choose an FTP server service.");
       Settings settings = Settings.of(s);
-      String bad = check(s, settings);
-      if (bad != null) bad = "Service '" + service + "': " + bad;
       if (settings.plain()) {
         host.log()
             .warn(
@@ -113,67 +87,96 @@ final class FtpNodes {
                     + ", readable by anyone on the way. Use explicit or implicit FTPS in the service if the"
                     + " server offers it.");
       }
-      return new Held(host, service, settings, host.simulating(), bad);
+      return new Held(host, service, settings, host.simulating(), unusable(service, s, settings));
+    }
+
+    private static String unusable(String service, FtpService s, Settings settings) {
+      String bad = check(s, settings);
+      return bad == null ? null : "Service '" + service + "': " + bad;
     }
 
     /**
-     * A connection to use; give it back with {@link #release} or {@link #discard}.
-     *
-     * @throws NoPassword if the service has no password and the server does not do without
+     * Takes over the service as it is now, and returns what the next sign-in uses. Correcting a
+     * password does not start a node again, and the old one must not be sent once more: refusals
+     * can lock an account. The pool and the lease change with the settings; a connection in use
+     * goes back to the pool it came from. A service that cannot be read now changes nothing.
      */
-    Session borrow(Duration wait) throws NodeError {
-      if (unusable != null) throw new FtpFailed(FtpFailed.Kind.OTHER, unusable);
-      try {
-        return signedIn(wait);
-      } catch (FtpFailed e) {
-        if (e.kind() != FtpFailed.Kind.NO_PASSWORD) throw e;
-        takePassword(e.getMessage());
-        return signedIn(wait);
+    Settings refresh() {
+      Pool old;
+      synchronized (this) {
+        if (closed) return settings;
+        FtpService s;
+        try {
+          s = host.service(service, FtpService.class);
+        } catch (NodeError | RuntimeException e) {
+          return settings;
+        }
+        if (s == null) return settings;
+        Settings now = Settings.of(s);
+        if (now.equals(settings)) return settings;
+        unusable = unusable(service, s, now);
+        old = pool;
+        pool = poolFor(now);
+        settings = now;
+        if (lease != null) lease.close();
+        lease = null;
       }
+      old.detach(); // says goodbye to the server, so not under the lock
+      return settings;
     }
 
-    /**
-     * Takes a password set since the start: setting one does not start a node again. The pool and
-     * the lease change with it, since their key holds the password; a pool that refuses for want of
-     * a password has not opened a connection, so none can be given back to the wrong pool.
-     */
-    private synchronized void takePassword(String refusal) throws NodeError {
-      if (closed) throw new FtpFailed(FtpFailed.Kind.OTHER, "The node is not running.");
-      if (!settings.passwordMayBeMissing()) return; // another message took it meanwhile
-      Settings now = Settings.of(host.service(service, FtpService.class));
-      if (now.password().isEmpty()) throw new NoPassword(service, refusal);
-      Pool without = pool;
-      pool = poolFor(now);
-      settings = now;
-      without.detach();
-      if (lease != null) lease.close();
-      lease = null;
+    Settings settings() {
+      return settings;
     }
 
-    private Session signedIn(Duration wait) throws FtpFailed {
-      if (!simulated) {
+    /** A connection to use; give it back with {@link #release} or {@link #discard}. */
+    Session borrow(Duration wait) throws FtpFailed {
+      long deadline = System.nanoTime() + wait.toNanos();
+      while (true) {
+        if (unusable != null) throw new FtpFailed(FtpFailed.Kind.OTHER, unusable);
+        Pool from;
         synchronized (this) {
-          if (lease == null) {
-            try {
-              lease = host.connections().open(settings.need());
-            } catch (ConnectionsFull e) {
-              throw new FtpFailed(
-                  FtpFailed.Kind.BUSY,
-                  "The server has no room for another FTP connection now: " + Why.of(e),
-                  e);
-            }
-          }
+          if (closed) throw new FtpFailed(FtpFailed.Kind.OTHER, "The node is not running.");
+          if (lease == null && !simulated) lease = lease();
+          from = pool;
+        }
+        try {
+          return from.borrow(Duration.ofNanos(Math.max(0, deadline - System.nanoTime())));
+        } catch (FtpFailed e) {
+          // another message took over changed settings meanwhile: this one uses them too
+          if (from == pool || System.nanoTime() >= deadline) throw e;
         }
       }
-      return pool.borrow(wait);
+    }
+
+    /** As {@link #borrow}, for a person or a flow: a refusal says so if the service has no password. */
+    Session borrowSaying(Duration wait) throws FtpFailed {
+      refresh();
+      try {
+        return borrow(wait);
+      } catch (FtpFailed e) {
+        if (e.kind() != FtpFailed.Kind.SIGN_IN_REFUSED || !settings.passwordMayBeMissing()) throw e;
+        throw new FtpFailed(e.kind(), NO_PASSWORD + " (" + Words.cut(e.getMessage(), 200) + ")", e.reply(), false, e);
+      }
+    }
+
+    private ConnectionLease lease() throws FtpFailed {
+      try {
+        return host.connections().open(settings.need());
+      } catch (ConnectionsFull e) {
+        throw new FtpFailed(
+            FtpFailed.Kind.BUSY,
+            "The server has no room for another FTP connection now: " + Why.of(e),
+            e);
+      }
     }
 
     void release(Session s) {
-      pool.release(s);
+      s.pool.release(s);
     }
 
     void discard(Session s) {
-      pool.discard(s);
+      s.pool.discard(s);
     }
 
     @Override
@@ -310,7 +313,7 @@ final class FtpNodes {
 
   /** As above, waiting {@code waitSeconds} for a free connection and allowing the work {@code limitSeconds} (0: no limit of its own). */
   static <T> T with(Held held, int waitSeconds, int limitSeconds, String doing, Op<T> op) throws NodeError {
-    Session session = held.borrow(Duration.ofSeconds(waitSeconds));
+    Session session = held.borrowSaying(Duration.ofSeconds(waitSeconds));
     Watchdog dog = limitSeconds > 0 ? Watchdog.start(session, limitSeconds) : null;
     boolean sound = false;
     try {

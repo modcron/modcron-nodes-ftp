@@ -26,10 +26,9 @@ messages from outside the server decides the path that way. A value from the mes
 
 *Host*, *Port*, *User* and *Password* (kept in the server's encrypted secrets file, never in a log line, an error or a message), and:
 
-- **No password set:** the nodes sign in once without one, for servers that need none. If the server refuses that, they
-  do not sign in again until a password is set (or one of the nodes is reset: one more try), and the error, or FTP In's
-  alarm, says that it is missing. Once it is set they go on by themselves, without a reset. For the users `anonymous`
-  and `ftp` a refusal is a refused sign-in like any other.
+- **No password set:** the nodes sign in with an empty password, for servers that need none. If the server refuses it,
+  the error, or FTP In's alarm, says that the service has no password.
+- **A changed password** is used from the next message or look on, without a reset.
 - **Mode:** `explicit FTPS` (default; TLS before the password is sent, port 21), `implicit FTPS` (TLS from the first
   byte, port 990) or `plain FTP`. **Plain FTP sends the password and every file readable by anyone on the way.** Every
   node on a plain FTP service writes that warning to its log when it starts.
@@ -64,10 +63,11 @@ messages from outside the server decides the path that way. A value from the mes
   until two looks in a row see the same size and time (*Wait until a file stops changing*, on by default). On the first
   start it sends nothing that is already there (or, if asked, every file first). When the server cannot be reached, or answers "try later",
   it raises the node's alarm and keeps trying. It also keeps trying, more slowly, when the server refuses what it asks
-  or a setting needs a change. If the service has no password and the server refuses the sign-in without one, it does not
-  sign in again until the password is set, and then goes on by itself from the saved place. Only a refused sign-in with a
-  password (or as `anonymous` or `ftp`) ends the polling: after 5 of them the node stops polling and its alarm stays;
-  then reset the node.
+  or a setting needs a change. When the server refuses the sign-in, it raises the alarm and tries 5 times in all, over
+  about 22 minutes when it looks every 60 seconds (about 7 minutes with 5 seconds), then makes no more sign-in tries
+  until the service's user or password is changed. With a changed password it goes on by itself from the saved place;
+  with a changed user it looks as on its first start. If they were right all along, reset the node. If it looks every 150
+  seconds or less often, it keeps trying at every look.
 
 ## Limits and notes
 

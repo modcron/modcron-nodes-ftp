@@ -128,7 +128,7 @@ public class FtpDeleteRename implements ProcessNode<FtpDeleteRename.Config> {
     if (h.simulated) {
       result.put("simulated", true);
       result.put("operation", op);
-      result.put("on", h.settings.address());
+      result.put("on", h.settings().address());
       host.log()
           .info(
               "Simulated: would "
@@ -137,7 +137,7 @@ public class FtpDeleteRename implements ProcessNode<FtpDeleteRename.Config> {
                   + path
                   + (to == null ? "" : " to " + to)
                   + " on "
-                  + h.settings.address()
+                  + h.settings().address()
                   + "; nothing was sent.");
       return Outputs.to("out", FtpNodes.write(in, c.resultPath(), result));
     }

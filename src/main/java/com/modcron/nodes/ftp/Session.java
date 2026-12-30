@@ -68,6 +68,9 @@ final class Session {
   private volatile long usedAt;
   private FTPFileEntryParser listParser;
 
+  /** The pool it belongs to, which it goes back to; null for one opened by itself. */
+  volatile Pool pool;
+
   private Session(Settings settings, FTPClient ftp) {
     this.settings = settings;
     this.ftp = ftp;

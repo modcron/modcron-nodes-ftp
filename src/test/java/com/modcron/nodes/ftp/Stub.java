@@ -102,6 +102,9 @@ final class Stub implements AutoCloseable {
   /** Passwords sent, empty ones too. */
   final AtomicInteger signIns = new AtomicInteger();
 
+  /** The passwords sent, in order. */
+  final List<String> sent = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
   Stub on(String verb, Do what) {
     rules.put(verb, what);
     return this;
@@ -138,7 +141,10 @@ final class Stub implements AutoCloseable {
       String line;
       while ((line = in.readLine()) != null) {
         String verb = line.contains(" ") ? line.substring(0, line.indexOf(' ')).toUpperCase() : line.toUpperCase();
-        if (verb.equals("PASS")) signIns.incrementAndGet();
+        if (verb.equals("PASS")) {
+          sent.add(line.length() > 5 ? line.substring(5) : "");
+          signIns.incrementAndGet();
+        }
         if (!verb.equals("PASS")) commands.add(verb + (line.contains(" ") ? line.substring(line.indexOf(' ')) : ""));
         String reply = replies.get(verb);
         if (reply != null) {

@@ -140,7 +140,7 @@ public class FtpList implements ProcessNode<FtpList.Config> {
       else o.put("modified", e.modified().toString());
       o.put("kind", e.kind());
     }
-    host.log().debug("Listed " + path + " on " + h.settings.address() + ": " + out.size() + " entries");
+    host.log().debug("Listed " + path + " on " + h.settings().address() + ": " + out.size() + " entries");
     return Outputs.to("out", FtpNodes.write(in, c.resultPath(), out));
   }
 

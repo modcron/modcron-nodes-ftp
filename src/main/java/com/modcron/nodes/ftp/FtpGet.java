@@ -298,7 +298,7 @@ public class FtpGet implements ProcessNode<FtpGet.Config> {
                 + " ("
                 + entry[0].size()
                 + " bytes) from "
-                + h.settings.address()
+                + h.settings().address()
                 + (stream ? " as a stream" : " into an attachment")
                 + "; it starts: "
                 + first[0]

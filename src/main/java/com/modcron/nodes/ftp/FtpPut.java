@@ -186,7 +186,7 @@ public class FtpPut implements ProcessNode<FtpPut.Config>, StreamNode<FtpPut.Con
     if (h.simulated) {
       result.put("simulated", true);
       result.put("size", size);
-      host.log().info("Simulated: would put " + size + " bytes as " + path + " (" + mode + ") on " + h.settings.address() + "; nothing was sent.");
+      host.log().info("Simulated: would put " + size + " bytes as " + path + " (" + mode + ") on " + h.settings().address() + "; nothing was sent.");
       return Outputs.to("out", FtpNodes.write(in, c.resultPath(), result));
     }
     int seconds = c.timeLimitSeconds() == null ? 300 : c.timeLimitSeconds();
@@ -224,7 +224,7 @@ public class FtpPut implements ProcessNode<FtpPut.Config>, StreamNode<FtpPut.Con
                   + " ("
                   + mode
                   + ") on "
-                  + h.settings.address()
+                  + h.settings().address()
                   + "; nothing was read or sent.");
       return;
     }
@@ -262,7 +262,7 @@ public class FtpPut implements ProcessNode<FtpPut.Config>, StreamNode<FtpPut.Con
             return null;
           });
     } catch (NodeError | RuntimeException e) {
-      host.log().warn("Could not remove the half-written " + temp + " on " + h.settings.address() + ": " + com.modcron.kit.Why.of(e));
+      host.log().warn("Could not remove the half-written " + temp + " on " + h.settings().address() + ": " + com.modcron.kit.Why.of(e));
     } finally {
       if (interrupted) Thread.currentThread().interrupt();
     }

@@ -280,13 +280,17 @@ class InTest {
     try (Stub stub = new Stub().answer(verb, reply)) {
       try (NodeHarness h = start(harness(stub.service(2)))) {
         assertThat(h.awaitAlarm().text()).containsIgnoringCase("sign");
-        for (int i = 0; i < 4; i++) tick(h); // the look at start was the first of the five
-        assertThat(h.alarm().text()).startsWith("Polling has stopped");
-        // Modcron shows about the first 200 characters: the server's own words must be among them,
-        // since a 530 can also mean too many users
-        assertThat(h.alarm().text()).hasSizeGreaterThan(reply.length());
-        assertThat(h.alarm().text().substring(0, Math.min(200, h.alarm().text().length()))).contains(reply);
-        for (int i = 0; i < 10; i++) tick(h);
+        for (int i = 0; i < 40; i++) tick(h);
+        String alarm = h.alarm().text();
+        assertThat(alarm)
+            .startsWith(
+                "the FTP server refused the sign-in 5 times. Correct the password in Settings › Services;"
+                    + " the trigger then goes on by itself. If it is right, reset the node.");
+        // Modcron cuts an alarm at 200 characters: what to do stands within them. The server's words
+        // come after it and may be cut; a 530 can also mean too many users, so the log has them whole
+        assertThat(h.logLines().stream().filter(l -> l.text().contains("refused the sign-in 5 times")))
+            .singleElement()
+            .satisfies(l -> assertThat(l.text()).contains(reply));
         assertThat(stub.count("USER")).isEqualTo(5);
         assertThat(h.report().crashes()).isZero();
         assertThat(h.logLines().toString()).doesNotContain("pw");
