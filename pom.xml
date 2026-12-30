@@ -29,7 +29,7 @@
     <kit.version>0.1.0-SNAPSHOT</kit.version>
     <!-- The commit of the plugin kit this plugin is built on, recorded in the jar's manifest (Modcron-Kit): set it
          to the kit in the local Maven repository before a release. -->
-    <modcron.kit.commit>b82da61c22b2fb52a0d628a98e2023b13778815b</modcron.kit.commit>
+    <modcron.kit.commit>9c0c1a840aaa19de5e2975f31869c77edd9be013</modcron.kit.commit>
     <jackson.version>3.3.1</jackson.version>
     <asm.version>9.11.1</asm.version>
     <commons-net.version>3.13.0</commons-net.version>

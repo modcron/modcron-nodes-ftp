@@ -19,6 +19,8 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** FTP In: new and changed files, once each, across looks, restarts and troubles. */
 class InTest {
@@ -272,16 +274,67 @@ class InTest {
     assertThat(said.split("Choose an? ", -1)).as("said once: " + said).hasSize(2);
   }
 
-  @Test
-  void aRefusedSignInRaisesTheAlarmAtOnceAndFailsTheTriggerAfterFiveLooksInARow() throws Exception {
-    try (Stub stub = new Stub().on("USER", Stub.Do.REFUSE)) {
+  @ParameterizedTest(name = "{0} answered {1}")
+  @CsvSource({"PASS, 530 login incorrect", "PASS, 530 too many users", "PASS, 430 invalid user name or password", "PASS, 532 need an account"})
+  void aRefusedSignInRaisesTheAlarmAtOnceAndAfterFiveSignsInNoMore(String verb, String reply) throws Exception {
+    try (Stub stub = new Stub().answer(verb, reply)) {
       try (NodeHarness h = start(harness(stub.service(2)))) {
-        var alarm = h.awaitAlarm();
-        assertThat(alarm.text()).containsIgnoringCase("sign");
+        assertThat(h.awaitAlarm().text()).containsIgnoringCase("sign");
         for (int i = 0; i < 4; i++) tick(h); // the look at start was the first of the five
-        assertThat(h.report().status()).isNotEqualTo(com.modcron.node.NodeStatus.ENABLED);
+        assertThat(h.alarm().text()).startsWith("Polling has stopped");
+        // Modcron shows about the first 200 characters: the server's own words must be among them,
+        // since a 530 can also mean too many users
+        assertThat(h.alarm().text()).hasSizeGreaterThan(reply.length());
+        assertThat(h.alarm().text().substring(0, Math.min(200, h.alarm().text().length()))).contains(reply);
+        for (int i = 0; i < 10; i++) tick(h);
+        assertThat(stub.count("USER")).isEqualTo(5);
+        assertThat(h.report().crashes()).isZero();
         assertThat(h.logLines().toString()).doesNotContain("pw");
       }
+    }
+  }
+
+  /** What the alarm starts with says which kind of trouble the look was taken for. */
+  @ParameterizedTest(name = "{0} answered {1}")
+  @CsvSource({
+    "USER, 421 too many connections,  No usable answer from the FTP server",
+    "PASS, 421 too many users,        No usable answer from the FTP server",
+    "PASS, 451 try again later,       No usable answer from the FTP server",
+    "MLSD, 421 shutting down,         No usable answer from the FTP server",
+    "MLSD, 425 no data connection,    No usable answer from the FTP server",
+    "MLSD, 450 folder busy,           No usable answer from the FTP server",
+    "PASS, 550 not allowed from here, Polling the FTP server needs a change by an operator",
+    "MLSD, 550 no such folder,        Polling the FTP server needs a change by an operator",
+  })
+  void aTemporaryReplyIsNotNowAndAnyOtherRefusalNeedsAnOperatorAndNeitherStopsPolling(
+      String verb, String reply, String alarm) throws Exception {
+    try (Stub stub = new Stub().answer(verb, reply)) {
+      try (NodeHarness h = start(harness(stub.service(2), "start", "every file first"))) {
+        assertThat(h.awaitAlarm().text()).startsWith(alarm);
+        for (int i = 0; i < 12; i++) tick(h);
+        assertThat(h.alarm().text()).startsWith(alarm);
+        assertThat(stub.count(verb.equals("PASS") ? "USER" : verb)).as("still trying").isGreaterThan(5);
+        if (verb.equals("MLSD") && !reply.startsWith("421")) {
+          assertThat(stub.connections.get()).as("a refused listing gives its connection back").isEqualTo(1);
+        }
+      }
+    }
+  }
+
+  @Test
+  void anUntrustedCertificateIsTakenForAServerNotReached() throws Exception {
+    try (TestServer tls = new TestServer(Settings.EXPLICIT)) {
+      try (NodeHarness h = start(harness(tls.service()))) {
+        assertThat(h.awaitAlarm().text()).startsWith("Has not reached the FTP server");
+      }
+    }
+  }
+
+  @Test
+  void aServiceThatCannotBeUsedNeedsAnOperator() {
+    FtpService bad = new FtpService("127.0.0.1", 21, "u", "pw", "explicit FTPS", 3, 2, null, "not a fingerprint");
+    try (NodeHarness h = start(harness(bad))) {
+      assertThat(h.awaitAlarm().text()).startsWith("Polling the FTP server needs a change by an operator");
     }
   }
 
@@ -292,6 +345,7 @@ class InTest {
     for (int i = 0; i <= FtpIn.MAX_ENTRIES; i++) Files.createFile(big.resolve("f" + i));
     try (NodeHarness h = start(harness(server.service(), "folder", "/lots"))) {
       assertThat(h.logLines().toString()).contains("/lots holds more than 10000 entries");
+      assertThat(h.awaitAlarm().text()).startsWith("Polling the FTP server needs a change by an operator");
     }
   }
 

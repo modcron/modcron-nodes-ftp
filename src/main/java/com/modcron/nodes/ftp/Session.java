@@ -100,12 +100,18 @@ final class Session {
       if (!FTPReply.isPositiveCompletion(ftp.getReplyCode())) {
         throw new FtpFailed(
             ftp.getReplyCode() == 421 ? FtpFailed.Kind.UNAVAILABLE : FtpFailed.Kind.REFUSED,
-            "The server at " + s.address() + " did not accept the FTP connection: it said " + Words.reply(ftp) + ".");
+            "The server at " + s.address() + " did not accept the FTP connection: it said " + Words.reply(ftp) + ".",
+            ftp.getReplyCode(),
+            false,
+            null);
       }
       if (!ftp.login(s.user(), s.password())) {
         throw new FtpFailed(
-            FtpFailed.Kind.SIGN_IN_REFUSED,
-            "The server at " + s.address() + " refused the sign-in as '" + s.user() + "': it said " + Words.reply(ftp) + ".",
+            Words.signIn(ftp.getReplyCode()),
+            // the reply first: a long alarm is cut at its end
+            "The server said " + Words.reply(ftp) + " and "
+                + (Words.signIn(ftp.getReplyCode()) == FtpFailed.Kind.UNAVAILABLE ? "turned the sign-in away for now" : "refused the sign-in")
+                + " as '" + s.user() + "' at " + s.address() + ".",
             ftp.getReplyCode(),
             false,
             null);

@@ -58,8 +58,9 @@ messages from outside the server decides the path that way. A value from the mes
 - **FTP In sends each file once and loses none**, also across a restart or an upgrade. It remembers the files it has
   seen (a hash of name, size and modified time), writes that only after the messages were sent, and holds back a file
   until two looks in a row see the same size and time (*Wait until a file stops changing*, on by default). On the first
-  start it sends nothing that is already there (or, if asked, every file first). When the server cannot be reached it raises
-  the node's alarm and tries again with a growing wait.
+  start it sends nothing that is already there (or, if asked, every file first). When the server cannot be reached, or answers "try later",
+  it raises the node's alarm and keeps trying. It also keeps trying, more slowly, when the server refuses what it asks
+  or a setting needs a change. Only a refused sign-in stops it, after 5 in a row; then reset the node.
 
 ## Limits and notes
 

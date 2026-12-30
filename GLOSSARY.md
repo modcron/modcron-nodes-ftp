@@ -3,7 +3,7 @@
 Terms of this plugin. Modcron's own terms (message, node, service, alarm, simulate, working memory, stream, trigger)
 mean what Modcron's glossary says. In Modcron a **connection** is a line between two nodes, so these texts always say
 **FTP connection** in full for the network link to a server. The plugin kit's terms (saved place, outage, refused
-sign-in, stuck, no resend once sent) mean what the [plugin kit's glossary](https://github.com/modcron/modcron-plugin-kit/blob/main/GLOSSARY.md) says.
+sign-in, operator must change something, no resend once sent) mean what the [plugin kit's glossary](https://github.com/modcron/modcron-plugin-kit/blob/main/GLOSSARY.md) says.
 
 **Data connection** — The short-lived connection one file or one listing travels on. Each is made for one transfer
 and closed after it; the FTP connection stays.

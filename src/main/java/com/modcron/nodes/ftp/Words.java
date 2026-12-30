@@ -19,6 +19,20 @@ final class Words {
     return t.length() <= max ? t : t.substring(0, max - 1) + "…";
   }
 
+  /**
+   * What a failed sign-in was. Only a wrong or expired user or password counts as refused: a
+   * trigger stops after several of those, so a busy server's answer must not.
+   */
+  static FtpFailed.Kind signIn(int reply) {
+    if (reply == 430 || reply == 530 || reply == 532) return FtpFailed.Kind.SIGN_IN_REFUSED;
+    return reply / 100 == 4 ? FtpFailed.Kind.UNAVAILABLE : FtpFailed.Kind.REFUSED;
+  }
+
+  /** Commons Net reports a 421 reply as a closed connection, with the code only in its words. */
+  private static boolean is421(Throwable closed) {
+    return String.valueOf(closed.getMessage()).contains("421");
+  }
+
   /** The words for a failure while connecting or signing in: nothing was sent to change anything. */
   static FtpFailed connecting(Settings s, Throwable e, boolean greeted) {
     if (e instanceof FtpFailed f) return f;
@@ -55,7 +69,10 @@ final class Words {
             e);
       }
       if (t instanceof FTPConnectionClosedException) {
-        return new FtpFailed(FtpFailed.Kind.UNAVAILABLE, "The server at " + s.address() + " closed the FTP connection before the sign-in was done (a server with too many connections often does that): " + cut(Why.of(t), 120) + ".", e);
+        return new FtpFailed(
+            is421(t) ? FtpFailed.Kind.UNAVAILABLE : FtpFailed.Kind.NO_ANSWER,
+            "The server at " + s.address() + " closed the FTP connection before the sign-in was done (a server with too many connections often does that): " + cut(Why.of(t), 120) + ".",
+            e);
       }
       if (t instanceof SSLException) {
         why = "the TLS handshake failed: " + cut(Why.of(t), 160) + ". Is Mode right for port " + s.port() + " (explicit FTPS usually 21, implicit 990)?";
@@ -89,7 +106,10 @@ final class Words {
             e);
       }
       if (t instanceof FTPConnectionClosedException) {
-        return new FtpFailed(FtpFailed.Kind.NO_ANSWER, doing + " on " + s.address() + ": the server closed the FTP connection (" + cut(Why.of(t), 120) + ").", e);
+        return new FtpFailed(
+            is421(t) ? FtpFailed.Kind.UNAVAILABLE : FtpFailed.Kind.NO_ANSWER,
+            doing + " on " + s.address() + ": the server closed the FTP connection (" + cut(Why.of(t), 120) + ").",
+            e);
       }
     }
     return new FtpFailed(FtpFailed.Kind.NO_ANSWER, doing + " on " + s.address() + ": the FTP connection was lost (" + cut(Why.of(e), 160) + ").", e);

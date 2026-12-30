@@ -64,9 +64,11 @@ import tools.jackson.databind.node.ObjectNode;
             + " is skipped, also across a restart or an upgrade: the saved place moves on only"
             + " after the messages were sent. On its first start it sends nothing that is already"
             + " there (or, if asked, every file first). Only the files directly in the folder are"
-            + " looked at, at most 10,000. When the server cannot be reached it raises the node's"
-            + " alarm and tries again with a growing wait; a refused sign-in fails the trigger after"
-            + " 5 polls in a row. Triggered by hand, it looks at once.")
+            + " looked at, at most 10,000. When the server cannot be reached, or answers \"try later\","
+            + " it raises the node's alarm and keeps trying. It also keeps trying, more slowly, when"
+            + " the server refuses what it asks (such as a folder that is not there) or the node's"
+            + " settings need a change. Only a refused sign-in stops it, after 5 in a row: then reset"
+            + " the node. Triggered by hand, it looks at once.")
 public class FtpIn extends PollingTrigger<FtpIn.Config> {
 
   static final String FROM_NOW = "from now on";
@@ -208,11 +210,18 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
   @Override
   protected Trouble trouble(Throwable e) {
     if (e instanceof FtpFailed f) {
-      if (f.kind().outage()) return Trouble.OUTAGE;
-      if (f.kind() == FtpFailed.Kind.SIGN_IN_REFUSED) return Trouble.SIGN_IN;
-      if (f.kind() == FtpFailed.Kind.BUSY) return Trouble.BUSY;
-      return Trouble.STUCK;
+      return switch (f.kind()) {
+        case UNREACHABLE, NO_ANSWER, CERTIFICATE -> Trouble.UNREACHABLE;
+        case UNAVAILABLE -> Trouble.OUTAGE;
+        case SIGN_IN_REFUSED -> Trouble.SIGN_IN;
+        case BUSY -> Trouble.BUSY;
+        // a 4xx reply is FTP's own "try again later"
+        case REFUSED, OTHER -> f.reply() / 100 == 4 ? Trouble.OUTAGE : Trouble.OPERATOR_MUST_CHANGE;
+      };
     }
+    // This node's own refusals (too many entries, a bad Folder or Pattern): the kit would take an
+    // error it does not know for "not now". Only the class itself: its subclasses are the kit's.
+    if (e.getClass() == NodeError.class) return Trouble.OPERATOR_MUST_CHANGE;
     return super.trouble(e);
   }
 

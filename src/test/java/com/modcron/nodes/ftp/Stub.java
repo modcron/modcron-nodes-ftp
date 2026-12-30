@@ -78,6 +78,14 @@ final class Stub implements AutoCloseable {
     return new FtpService("127.0.0.1", port(), "u", "pw", Settings.PLAIN, 3, idleSeconds, null, null);
   }
 
+  private final Map<String, String> replies = new ConcurrentHashMap<>();
+
+  /** Answers this verb with this reply line instead; after a 421 the connection is closed, as a server does. */
+  Stub answer(String verb, String reply) {
+    replies.put(verb, reply);
+    return this;
+  }
+
   Stub on(String verb, Do what) {
     rules.put(verb, what);
     return this;
@@ -115,6 +123,12 @@ final class Stub implements AutoCloseable {
       while ((line = in.readLine()) != null) {
         String verb = line.contains(" ") ? line.substring(0, line.indexOf(' ')).toUpperCase() : line.toUpperCase();
         if (!verb.equals("PASS")) commands.add(verb + (line.contains(" ") ? line.substring(line.indexOf(' ')) : ""));
+        String reply = replies.get(verb);
+        if (reply != null) {
+          send(out, reply);
+          if (reply.startsWith("421")) return;
+          continue;
+        }
         Do rule = rules.getOrDefault(verb, Do.ANSWER);
         if (rule == Do.REFUSE) {
           send(out, verb.equals("PASS") || verb.equals("USER") ? "530 login incorrect" : "550 refused by the stub");
