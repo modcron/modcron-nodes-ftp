@@ -364,6 +364,49 @@ class InTest {
   }
 
   @Test
+  void aNormalLookGivesItsConnectionBackOnce() throws Exception {
+    try (NodeHarness h = start(harness(server.service()))) {
+      tick(h);
+      Pool pool = Pool.attach(Settings.of(server.service()));
+      try {
+        // given back twice, one connection would be handed to two users at once
+        Session first = pool.borrow(Duration.ofSeconds(5));
+        Session second = pool.borrow(Duration.ofSeconds(5));
+        assertThat(second).isNotSameAs(first);
+        pool.release(first);
+        pool.release(second);
+      } finally {
+        pool.detach();
+      }
+    }
+  }
+
+  @Test
+  void allConnectionsBusyIsSortedAsBusyAndAKitErrorKeepsItsOwnMeaning() {
+    assertThat(new FtpIn().trouble(new FtpFailed(FtpFailed.Kind.BUSY, "all busy"))).isEqualTo(PollingTrigger.Trouble.BUSY);
+    assertThat(new FtpIn().trouble(new com.modcron.kit.NotSetUp("not set up"))).isEqualTo(PollingTrigger.Trouble.NOT_SET_UP);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+    "451 try again later, turned the sign-in away for now as 'u'",
+    "530 login incorrect, refused the sign-in as 'u'",
+  })
+  void theWordsOfAFailedSignInSayWhetherItWasRefused(String reply, String words) throws Exception {
+    try (Stub stub = new Stub().answer("PASS", reply)) {
+      org.assertj.core.api.Assertions.assertThatThrownBy(() -> Session.open(Settings.of(stub.service(2)))).hasMessageContaining(words);
+    }
+  }
+
+  @Test
+  void a421IsNeverARefusedSignInByItsCode() {
+    // Commons Net turns a 421 into a closed connection before the sign-in code is looked at, so no
+    // server can show this: the table itself is pinned.
+    assertThat(Words.signIn(421)).isEqualTo(FtpFailed.Kind.UNAVAILABLE);
+    assertThat(Words.signIn(530)).isEqualTo(FtpFailed.Kind.SIGN_IN_REFUSED);
+  }
+
+  @Test
   void byHandItLooksAtOnce() throws Exception {
     try (NodeHarness h = start(harness(server.service()))) {
       write("late.csv", "x", 1_700_000_000);
