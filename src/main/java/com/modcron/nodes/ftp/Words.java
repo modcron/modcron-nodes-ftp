@@ -21,7 +21,8 @@ final class Words {
 
   /**
    * What a failed sign-in was. Only a wrong or expired user or password counts as refused: a
-   * trigger stops after several of those, so a busy server's answer must not.
+   * trigger stops after several of those, so the answer of a server
+   * that cannot take a sign-in now must not.
    */
   static FtpFailed.Kind signIn(int reply) {
     if (reply == 430 || reply == 530 || reply == 532) return FtpFailed.Kind.SIGN_IN_REFUSED;

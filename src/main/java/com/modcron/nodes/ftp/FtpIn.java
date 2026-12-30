@@ -67,8 +67,9 @@ import tools.jackson.databind.node.ObjectNode;
             + " looked at, at most 10,000. When the server cannot be reached, or answers \"try later\","
             + " it raises the node's alarm and keeps trying. It also keeps trying, more slowly, when"
             + " the server refuses what it asks (such as a folder that is not there) or the node's"
-            + " settings need a change. Only a refused sign-in stops it, after 5 in a row: then reset"
-            + " the node. Triggered by hand, it looks at once.")
+            + " settings need a change. Only a refused sign-in ends the polling: after 5 in a row the"
+            + " node stops polling and its alarm stays; then reset the node. Triggered by hand, it"
+            + " looks at once.")
 public class FtpIn extends PollingTrigger<FtpIn.Config> {
 
   static final String FROM_NOW = "from now on";

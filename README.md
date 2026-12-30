@@ -60,7 +60,8 @@ messages from outside the server decides the path that way. A value from the mes
   until two looks in a row see the same size and time (*Wait until a file stops changing*, on by default). On the first
   start it sends nothing that is already there (or, if asked, every file first). When the server cannot be reached, or answers "try later",
   it raises the node's alarm and keeps trying. It also keeps trying, more slowly, when the server refuses what it asks
-  or a setting needs a change. Only a refused sign-in stops it, after 5 in a row; then reset the node.
+  or a setting needs a change. Only a refused sign-in
+  ends the polling: after 5 in a row the node stops polling and its alarm stays; then reset the node.
 
 ## Limits and notes
 
