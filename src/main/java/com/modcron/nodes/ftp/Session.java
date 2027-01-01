@@ -200,7 +200,7 @@ final class Session {
     kill();
   }
 
-  // ---------------------------------------------------------------- reading folders
+  // reading folders
 
   /** The entries of a folder (not . or ..), at most {@code max}: one more is {@link TooMany}. */
   List<Entry> list(String path, int max) throws IOException, FtpFailed {
@@ -316,7 +316,7 @@ final class Session {
     return n.isEmpty() ? "file" : n;
   }
 
-  // ---------------------------------------------------------------- file transfers
+  // file transfers
 
   /** Starts reading a file; finish with {@link #endRetrieve} or give the session up with {@link #kill}. */
   InputStream retrieve(String path) throws IOException, FtpFailed {
@@ -344,7 +344,7 @@ final class Session {
     if (!ftp.completePendingCommand()) throw Words.refused(settings, "Writing " + path, ftp);
   }
 
-  // ---------------------------------------------------------------- changes
+  // changes
 
   /** Removes a file: true if done, false if the server said no (see {@link #refusal}). */
   boolean delete(String path) throws IOException {

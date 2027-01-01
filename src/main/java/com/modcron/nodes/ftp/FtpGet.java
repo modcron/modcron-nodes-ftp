@@ -207,7 +207,7 @@ public class FtpGet implements ProcessNode<FtpGet.Config> {
     else o.put("modified", e.modified().toString());
   }
 
-  // ---------------------------------------------------------------- as a stream
+  // as a stream
 
   private Outputs asStream(Message in, NodeHost<Config> host, FtpNodes.Held h, String path) throws NodeError {
     Config c = host.config();
@@ -261,7 +261,7 @@ public class FtpGet implements ProcessNode<FtpGet.Config> {
     }
   }
 
-  // ---------------------------------------------------------------- simulate
+  // simulate
 
   private Outputs simulated(Message in, NodeHost<Config> host, FtpNodes.Held h, String path, boolean stream, int seconds)
       throws NodeError {

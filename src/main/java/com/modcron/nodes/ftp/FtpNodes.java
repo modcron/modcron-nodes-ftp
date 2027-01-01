@@ -211,7 +211,7 @@ final class FtpNodes {
     return null;
   }
 
-  // ---------------------------------------------------------------- draft checks
+  // draft checks
 
   // (A required service field is checked by the server: "Choose an FTP server service." comes
   // from it, once.)
@@ -267,7 +267,7 @@ final class FtpNodes {
                 + " chooses it: use a fixed value, or check the message before this node."));
   }
 
-  // ---------------------------------------------------------------- messages
+  // messages
 
   /** Renders a path field; as {@link PathField#render}, and it must not hold a control character (FTP commands are lines). */
   static String remotePath(String field, String template, Message in) throws NodeError {

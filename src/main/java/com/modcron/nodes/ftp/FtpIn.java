@@ -257,7 +257,7 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
     return "the " + place.path("seen").size() + " files seen in the folder";
   }
 
-  // ---------------------------------------------------------------- the place
+  // the place
 
   private static String folderOf(Config c) {
     return FtpNodes.blank(c.folder()) ? "." : c.folder().strip();
@@ -291,7 +291,7 @@ public class FtpIn extends PollingTrigger<FtpIn.Config> {
     return p;
   }
 
-  // ---------------------------------------------------------------- one look
+  // one look
 
   @Override
   protected Page poll(Poll<Config> poll) throws Exception {

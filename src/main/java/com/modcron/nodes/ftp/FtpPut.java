@@ -149,7 +149,7 @@ public class FtpPut implements ProcessNode<FtpPut.Config>, StreamNode<FtpPut.Con
     return FtpNodes.needs(services, c.service());
   }
 
-  // ---------------------------------------------------------------- a message
+  // a message
 
   @Override
   public Outputs onMessage(Message in, NodeHost<Config> host) throws NodeError {
@@ -204,7 +204,7 @@ public class FtpPut implements ProcessNode<FtpPut.Config>, StreamNode<FtpPut.Con
     return Outputs.to("out", FtpNodes.write(in, c.resultPath(), result));
   }
 
-  // ---------------------------------------------------------------- a stream
+  // a stream
 
   @Override
   public void onStream(StreamIn in, StreamOuts outs, StreamHost<Config> host) throws Exception {
@@ -268,7 +268,7 @@ public class FtpPut implements ProcessNode<FtpPut.Config>, StreamNode<FtpPut.Con
     }
   }
 
-  // ---------------------------------------------------------------- the put
+  // the put
 
   /** Reads the source, and remembers if it was the source that failed (not the server). */
   private static final class Source extends InputStream {
