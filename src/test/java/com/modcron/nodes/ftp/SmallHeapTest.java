@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The FTP nodes at the smallest heap a server is supported with (128 MB), in a JVM of its own that
+ * The FTP nodes at a small heap (128 MB), in a JVM of its own that
  * ends at once if it runs out of memory: two nodes at once with their default settings. Each
  * answer is a result or a refusal in words; the JVM never exits for want of memory.
  */
